@@ -1,0 +1,50 @@
+IoT Sentinel AI — CICIoT2023 Dataset Inspection Report
+============================================================
+Discovered CSV files   : 21
+Total dataset size     : 89.627 MB
+Total raw rows         : 164,971
+Columns (union/common) : 86 / 84
+Schema identical?      : False
+Exact duplicate rows   : 116
+Missing cells          : 30,317
+Infinite (+/-inf) cells: 491
+Unique original labels : 19
+
+Attack Category Distribution (8 Canonical Classes):
+  - Benign          :   30,000 (18.19%)
+  - DoS             :   30,000 (18.19%)
+  - DDoS            :   28,998 (17.58%)
+  - Spoofing        :   24,355 (14.76%)
+  - Web-based       :   19,631 (11.90%)
+  - Reconnaissance  :   16,947 (10.27%)
+  - Brute Force     :    8,488 ( 5.15%)
+  - Mirai           :    6,552 ( 3.97%)
+
+Original Attack Labels:
+  - Benign                      :   30,000
+  - DoS-UDP_Flood               :   30,000
+  - DNS_Spoofing                :   15,000
+  - Recon-OSScan                :   15,000
+  - MITM-ArpSpoofing            :    9,355
+  - DDoS-UDP_Flood              :    9,252
+  - DDoS-ICMP_Fragmentation     :    9,133
+  - DictionaryBruteForce        :    8,488
+  - DDoS-UDP_Fragmentation      :    7,360
+  - SqlInjection                :    6,596
+  - CommandInjection            :    3,848
+  - BrowserHijacking            :    3,286
+  - DDoS-ICMP_Flood             :    3,253
+  - XSS                         :    3,198
+  - Backdoor_Malware            :    2,703
+  - Mirai-greeth_flood          :    2,505
+  - Mirai-udpplain              :    2,459
+  - Recon-PingSweep             :    1,947
+  - Mirai-greip_flood           :    1,588
+
+Columns with Missing Values:
+  - Attack Name: 30,000
+  - Flow Bytes/s: 317
+
+Columns with Infinite Values:
+  - Flow Packets/s: 404
+  - Flow Bytes/s: 87

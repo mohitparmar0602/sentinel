@@ -1,0 +1,17 @@
+model,split,class,precision,recall,f1_score,ovr_fpr,support
+Random Forest,test,Benign,0.3587,0.8538,0.5051,0.3809,4289
+Random Forest,test,DoS,0.2586,0.1528,0.1921,0.0909,3692
+Random Forest,test,DDoS,0.9613,0.282,0.4361,0.0027,4142
+Random Forest,test,Reconnaissance,0.0,0.0,0.0,0.0048,776
+Random Forest,test,Web-based,0.1959,0.1368,0.1611,0.0844,2808
+Random Forest,test,Brute Force,0.0226,0.008,0.0118,0.0237,1376
+Random Forest,test,Spoofing,0.4845,0.1623,0.2432,0.0333,3474
+Random Forest,test,Mirai,0.1209,0.5456,0.1979,0.178,922
+XGBoost,test,Benign,0.3981,0.7743,0.5258,0.2921,4289
+XGBoost,test,DoS,0.3442,0.315,0.3289,0.1246,3692
+XGBoost,test,DDoS,0.4462,0.5799,0.5044,0.1719,4142
+XGBoost,test,Reconnaissance,0.0068,0.0013,0.0022,0.0071,776
+XGBoost,test,Web-based,0.1833,0.0883,0.1192,0.0592,2808
+XGBoost,test,Brute Force,0.0,0.0,0.0,0.0039,1376
+XGBoost,test,Spoofing,0.3106,0.2435,0.273,0.1043,3474
+XGBoost,test,Mirai,0.2222,0.0174,0.0322,0.0027,922

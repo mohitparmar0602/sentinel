@@ -1,0 +1,42 @@
+{
+  "selected_method": "stratified_group_kfold_src_ip",
+  "selected_split_overlaps": {
+    "src_ip_counts": {
+      "train": 795,
+      "validation": 209,
+      "test": 483
+    },
+    "src_ip_overlap": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    "identical_feature_vector_overlap": {
+      "train_val": 2,
+      "train_test": 2,
+      "val_test": 2
+    }
+  },
+  "stratified_row_baseline_overlaps": {
+    "src_ip_counts": {
+      "train": 1320,
+      "validation": 714,
+      "test": 731
+    },
+    "src_ip_overlap": {
+      "train_val": 631,
+      "train_test": 631,
+      "val_test": 498
+    },
+    "identical_feature_vector_overlap": {
+      "train_val": 35,
+      "train_test": 32,
+      "val_test": 6
+    }
+  },
+  "reduction_summary": {
+    "src_ip_overlap_eliminated": true,
+    "feature_collision_before": 73,
+    "feature_collision_after": 6
+  }
+}

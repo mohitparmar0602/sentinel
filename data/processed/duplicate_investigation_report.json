@@ -1,0 +1,285 @@
+{
+  "exact_raw_duplicates_removed": 116,
+  "exact_duplicate_conflict_groups": 0,
+  "conflicting_feature_duplicate_groups_count": 10,
+  "conflicting_feature_duplicate_rows_preserved": 30,
+  "conflicting_groups": [
+    {
+      "group_id": "CONF-01",
+      "record_count": 5,
+      "original_labels": {
+        "DoS-UDP_Flood": 4,
+        "DDoS-ICMP_Flood": 1
+      },
+      "canonical_classes": {
+        "DoS": 4,
+        "DDoS": 1
+      },
+      "source_files": [
+        "DDoS-ICMP_Flood_18.csv",
+        "DoS-UDP_Flood15.pcap_Flow.csv",
+        "DoS-UDP_Flood16.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [
+        "Flow Bytes/s",
+        "Flow Packets/s"
+      ],
+      "key_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 0.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-02",
+      "record_count": 6,
+      "original_labels": {
+        "Mirai-udpplain": 2,
+        "DDoS-ICMP_Fragmentation": 1,
+        "DDoS-UDP_Flood": 1,
+        "DDoS-UDP_Fragmentation": 1,
+        "Mirai-greip_flood": 1
+      },
+      "canonical_classes": {
+        "DDoS": 3,
+        "Mirai": 3
+      },
+      "source_files": [
+        "DDoS-ICMP_Fragmentation_11.csv",
+        "DDoS-UDP_Flood20.pcap_Flow.csv",
+        "DDoS-UDP_Fragmentation9.pcap_Flow.csv",
+        "Mirai-greip_flood21.pcap_Flow.csv",
+        "Mirai-udpplain11.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 3.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-03",
+      "record_count": 3,
+      "original_labels": {
+        "DDoS-ICMP_Fragmentation": 1,
+        "Mirai-greeth_flood": 1,
+        "Mirai-udpplain": 1
+      },
+      "canonical_classes": {
+        "Mirai": 2,
+        "DDoS": 1
+      },
+      "source_files": [
+        "DDoS-ICMP_Fragmentation_11.csv",
+        "Mirai-greeth_flood25.pcap_Flow.csv",
+        "Mirai-udpplain11.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 4.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-04",
+      "record_count": 2,
+      "original_labels": {
+        "DDoS-UDP_Fragmentation": 1,
+        "DNS_Spoofing": 1
+      },
+      "canonical_classes": {
+        "DDoS": 1,
+        "Spoofing": 1
+      },
+      "source_files": [
+        "DDoS-UDP_Fragmentation9.pcap_Flow.csv",
+        "DNS_Spoofing.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 139977.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-05",
+      "record_count": 2,
+      "original_labels": {
+        "Benign": 1,
+        "DDoS-ICMP_Fragmentation": 1
+      },
+      "canonical_classes": {
+        "Benign": 1,
+        "DDoS": 1
+      },
+      "source_files": [
+        "Benign_1.csv",
+        "DDoS-ICMP_Fragmentation_11.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 329980.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-06",
+      "record_count": 3,
+      "original_labels": {
+        "Benign": 2,
+        "Recon-OSScan": 1
+      },
+      "canonical_classes": {
+        "Benign": 2,
+        "Reconnaissance": 1
+      },
+      "source_files": [
+        "Benign_3.csv",
+        "Recon-OSScan.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 10101,
+        "Dst Port": 10101,
+        "Protocol": 17.0,
+        "Flow Duration": 60001232.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-07",
+      "record_count": 3,
+      "original_labels": {
+        "Benign": 2,
+        "Recon-OSScan": 1
+      },
+      "canonical_classes": {
+        "Benign": 2,
+        "Reconnaissance": 1
+      },
+      "source_files": [
+        "Benign_3.csv",
+        "Recon-OSScan.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 10101,
+        "Dst Port": 10101,
+        "Protocol": 17.0,
+        "Flow Duration": 60001632.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-08",
+      "record_count": 2,
+      "original_labels": {
+        "DDoS-UDP_Fragmentation": 1,
+        "SqlInjection": 1
+      },
+      "canonical_classes": {
+        "DDoS": 1,
+        "Web-based": 1
+      },
+      "source_files": [
+        "DDoS-UDP_Fragmentation9.pcap_Flow.csv",
+        "SqlInjection.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 33644,
+        "Dst Port": 443,
+        "Protocol": 6.0,
+        "Flow Duration": 1.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-09",
+      "record_count": 2,
+      "original_labels": {
+        "Benign": 1,
+        "Recon-OSScan": 1
+      },
+      "canonical_classes": {
+        "Benign": 1,
+        "Reconnaissance": 1
+      },
+      "source_files": [
+        "Benign_1.csv",
+        "Recon-OSScan.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 56700,
+        "Dst Port": 56700,
+        "Protocol": 17.0,
+        "Flow Duration": 60005196.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "group_id": "CONF-10",
+      "record_count": 2,
+      "original_labels": {
+        "Benign": 1,
+        "MITM-ArpSpoofing": 1
+      },
+      "canonical_classes": {
+        "Benign": 1,
+        "Spoofing": 1
+      },
+      "source_files": [
+        "Benign_3.csv",
+        "MITM-ArpSpoofing1.pcap_Flow.csv"
+      ],
+      "feature_vectors_identical": true,
+      "missingness_patterns_differ": false,
+      "missing_columns_in_group": [],
+      "key_signature": {
+        "Src Port": 57282,
+        "Dst Port": 443,
+        "Protocol": 6.0,
+        "Flow Duration": 2.0,
+        "Total Fwd Packet": 2.0
+      }
+    }
+  ],
+  "same_label_feature_duplicate_groups_count": 138,
+  "same_label_feature_duplicate_extra_rows": 139,
+  "same_label_extra_within_single_file": 138,
+  "same_label_extra_across_multiple_files": 1,
+  "preservation_decision": "All conflicting-label feature-duplicate records were preserved for downstream transparency rather than deleted; only confirmed identical-label exact raw duplicates were removed."
+}

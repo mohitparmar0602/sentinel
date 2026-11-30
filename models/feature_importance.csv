@@ -1,0 +1,41 @@
+model,rank,feature,importance
+random_forest,1,syn_ack_ratio,0.098359
+random_forest,2,Fwd Header Length,0.086322
+random_forest,3,Total Fwd Packet,0.063938
+random_forest,4,Flow IAT Min,0.058746
+random_forest,5,RST Flag Count,0.04988
+random_forest,6,Flow Duration,0.048417
+random_forest,7,Fwd Packets/s,0.046602
+random_forest,8,fwd_bwd_packet_ratio,0.041511
+random_forest,9,FWD Init Win Bytes,0.041099
+random_forest,10,Flow Packets/s,0.03743
+random_forest,11,Flow Bytes/s,0.035052
+random_forest,12,Flow IAT Mean,0.032818
+random_forest,13,total_packets,0.032685
+random_forest,14,Flow IAT Std,0.025925
+random_forest,15,traffic_direction_Internal,0.024583
+random_forest,16,Packet Length Max,0.023763
+random_forest,17,Packet Length Mean,0.022345
+random_forest,18,SYN Flag Count,0.02139
+random_forest,19,Average Packet Size,0.017949
+random_forest,20,Bwd Packets/s,0.016288
+xgboost,1,syn_ack_ratio,0.051503
+xgboost,2,RST Flag Count,0.044432
+xgboost,3,FIN Flag Count,0.043806
+xgboost,4,protocol_name_TCP,0.040248
+xgboost,5,bytes_per_packet,0.034826
+xgboost,6,Total Fwd Packet,0.034601
+xgboost,7,Average Packet Size,0.033282
+xgboost,8,traffic_direction_Internal,0.033196
+xgboost,9,Fwd Header Length,0.030749
+xgboost,10,Total Length of Fwd Packet,0.030638
+xgboost,11,total_packets,0.030264
+xgboost,12,Fwd Packets/s,0.029911
+xgboost,13,Flow IAT Min,0.029751
+xgboost,14,SYN Flag Count,0.029466
+xgboost,15,Packet Length Max,0.029367
+xgboost,16,Flow Bytes/s,0.0291
+xgboost,17,FWD Init Win Bytes,0.027914
+xgboost,18,Packet Length Mean,0.027346
+xgboost,19,protocol_name_UDP,0.026444
+xgboost,20,Flow Duration,0.02572

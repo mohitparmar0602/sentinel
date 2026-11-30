@@ -1,0 +1,25 @@
+{
+  "completed_files": [
+    "Backdoor_Malware_1.csv",
+    "Benign_1.csv",
+    "Benign_3.csv",
+    "BrowserHijacking_1.csv",
+    "CommandInjection_1.csv",
+    "DDoS-ICMP_Flood_18.csv",
+    "DDoS-ICMP_Fragmentation_11.csv",
+    "DDoS-UDP_Flood20.pcap_Flow.csv",
+    "DDoS-UDP_Fragmentation9.pcap_Flow.csv",
+    "DNS_Spoofing.pcap_Flow.csv",
+    "DictionaryBruteForce.pcap_Flow.csv",
+    "DoS-UDP_Flood15.pcap_Flow.csv",
+    "DoS-UDP_Flood16.pcap_Flow.csv",
+    "MITM-ArpSpoofing1.pcap_Flow.csv",
+    "Mirai-greeth_flood25.pcap_Flow.csv",
+    "Mirai-greip_flood21.pcap_Flow.csv",
+    "Mirai-udpplain11.pcap_Flow.csv",
+    "Recon-OSScan.pcap_Flow.csv",
+    "Recon-PingSweep.pcap_Flow.csv",
+    "SqlInjection.pcap_Flow.csv",
+    "XSS.pcap_Flow.csv"
+  ]
+}

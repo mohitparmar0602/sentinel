@@ -1,0 +1,1096 @@
+{
+  "manifest_version": "2.3-authoritative",
+  "list_definitions": {
+    "candidate_features": "All aligned source columns plus derived flow-level features inspected before selection.",
+    "selected_features": "Final 40 model inputs (33 numeric source + 5 engineered numeric + 2 categorical) permitted into X.",
+    "allowlist_numeric_source_features": "Identical to selected_numeric_source_features (33 numeric source features).",
+    "excluded_features": "All source columns excluded from X with explicit justification."
+  },
+  "candidate_feature_count": 98,
+  "selected_feature_count": 40,
+  "total_retained_features": 40,
+  "candidate_features": [
+    {
+      "feature": "ACK Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Active Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Active Mean",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Active Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Active Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Attack Name",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "Average Packet Size",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Bulk Rate Avg",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Bytes/Bulk Avg",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Header Length",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd IAT Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd IAT Mean",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd IAT Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd IAT Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd IAT Total",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Init Win Bytes",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd PSH Flags",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packet Length Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packet Length Mean",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packet Length Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packet Length Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packet/Bulk Avg",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Packets/s",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd Segment Size Avg",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Bwd URG Flags",
+      "role": "constant_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "CWR Flag Count",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Category",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "Down/Up Ratio",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Dst IP",
+      "role": "identifier",
+      "dtype": "str"
+    },
+    {
+      "feature": "Dst Port",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "ECE Flag Count",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "FIN Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "FWD Init Win Bytes",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow Bytes/s",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow Duration",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow IAT Max",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow IAT Mean",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow IAT Min",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow IAT Std",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Flow ID",
+      "role": "identifier",
+      "dtype": "str"
+    },
+    {
+      "feature": "Flow Packets/s",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Act Data Pkts",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Bulk Rate Avg",
+      "role": "constant_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Bytes/Bulk Avg",
+      "role": "constant_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Header Length",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd IAT Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd IAT Mean",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd IAT Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd IAT Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd IAT Total",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd PSH Flags",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packet Length Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packet Length Mean",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packet Length Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packet Length Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packet/Bulk Avg",
+      "role": "constant_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Packets/s",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Seg Size Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd Segment Size Avg",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Fwd URG Flags",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Idle Max",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Idle Mean",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Idle Min",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Idle Std",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Label",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "PSH Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Packet Length Max",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Packet Length Mean",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Packet Length Min",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Packet Length Std",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Packet Length Variance",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Protocol",
+      "role": "categorical_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "RST Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "SYN Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Src IP",
+      "role": "identifier",
+      "dtype": "str"
+    },
+    {
+      "feature": "Src Port",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Subflow Bwd Bytes",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Subflow Bwd Packets",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Subflow Fwd Bytes",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Subflow Fwd Packets",
+      "role": "deferred_numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Timestamp",
+      "role": "identifier",
+      "dtype": "str"
+    },
+    {
+      "feature": "Total Bwd packets",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Total Fwd Packet",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Total Length of Bwd Packet",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "Total Length of Fwd Packet",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "URG Flag Count",
+      "role": "numeric_source",
+      "dtype": "float32"
+    },
+    {
+      "feature": "attack_category",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "original_label",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "raw_label",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "source_session",
+      "role": "identifier",
+      "dtype": "str"
+    },
+    {
+      "feature": "target_category",
+      "role": "target_metadata",
+      "dtype": "str"
+    },
+    {
+      "feature": "total_packets",
+      "role": "engineered_numeric",
+      "dtype": "float64"
+    },
+    {
+      "feature": "total_bytes",
+      "role": "engineered_numeric",
+      "dtype": "float64"
+    },
+    {
+      "feature": "bytes_per_packet",
+      "role": "engineered_numeric",
+      "dtype": "float64"
+    },
+    {
+      "feature": "fwd_bwd_packet_ratio",
+      "role": "engineered_numeric",
+      "dtype": "float64"
+    },
+    {
+      "feature": "syn_ack_ratio",
+      "role": "engineered_numeric",
+      "dtype": "float64"
+    },
+    {
+      "feature": "protocol_name",
+      "role": "engineered_categorical",
+      "dtype": "string"
+    },
+    {
+      "feature": "traffic_direction",
+      "role": "engineered_categorical",
+      "dtype": "string"
+    }
+  ],
+  "selected_features": [
+    "Src Port",
+    "Dst Port",
+    "Flow Duration",
+    "Total Fwd Packet",
+    "Total Bwd packets",
+    "Total Length of Fwd Packet",
+    "Total Length of Bwd Packet",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Average Packet Size",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "ACK Flag Count",
+    "URG Flag Count",
+    "Down/Up Ratio",
+    "Fwd Header Length",
+    "Bwd Header Length",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Active Mean",
+    "Idle Mean",
+    "total_packets",
+    "total_bytes",
+    "bytes_per_packet",
+    "fwd_bwd_packet_ratio",
+    "syn_ack_ratio",
+    "protocol_name",
+    "traffic_direction"
+  ],
+  "selected_numeric_source_features": [
+    "Src Port",
+    "Dst Port",
+    "Flow Duration",
+    "Total Fwd Packet",
+    "Total Bwd packets",
+    "Total Length of Fwd Packet",
+    "Total Length of Bwd Packet",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Average Packet Size",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "ACK Flag Count",
+    "URG Flag Count",
+    "Down/Up Ratio",
+    "Fwd Header Length",
+    "Bwd Header Length",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Active Mean",
+    "Idle Mean"
+  ],
+  "allowlist_numeric_source_features": [
+    "Src Port",
+    "Dst Port",
+    "Flow Duration",
+    "Total Fwd Packet",
+    "Total Bwd packets",
+    "Total Length of Fwd Packet",
+    "Total Length of Bwd Packet",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Average Packet Size",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "ACK Flag Count",
+    "URG Flag Count",
+    "Down/Up Ratio",
+    "Fwd Header Length",
+    "Bwd Header Length",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Active Mean",
+    "Idle Mean"
+  ],
+  "retained_source_features": [
+    "Src Port",
+    "Dst Port",
+    "Flow Duration",
+    "Total Fwd Packet",
+    "Total Bwd packets",
+    "Total Length of Fwd Packet",
+    "Total Length of Bwd Packet",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Average Packet Size",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "ACK Flag Count",
+    "URG Flag Count",
+    "Down/Up Ratio",
+    "Fwd Header Length",
+    "Bwd Header Length",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Active Mean",
+    "Idle Mean"
+  ],
+  "engineered_numeric_features": [
+    "total_packets",
+    "total_bytes",
+    "bytes_per_packet",
+    "fwd_bwd_packet_ratio",
+    "syn_ack_ratio"
+  ],
+  "engineered_features": [
+    "total_packets",
+    "total_bytes",
+    "bytes_per_packet",
+    "fwd_bwd_packet_ratio",
+    "syn_ack_ratio",
+    "protocol_name",
+    "traffic_direction"
+  ],
+  "categorical_features": [
+    "protocol_name",
+    "traffic_direction"
+  ],
+  "excluded_features": [
+    {
+      "feature": "Active Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Active Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Active Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Attack Name",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "Bwd Bulk Rate Avg",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Bytes/Bulk Avg",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd IAT Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd IAT Mean",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd IAT Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd IAT Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd IAT Total",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd PSH Flags",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Packet Length Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Packet Length Mean",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Packet Length Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Packet Length Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Packet/Bulk Avg",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd Segment Size Avg",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Bwd URG Flags",
+      "dtype": "float32",
+      "reason": "constant_zero_variance"
+    },
+    {
+      "feature": "CWR Flag Count",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Category",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "Dst IP",
+      "dtype": "str",
+      "reason": "leakage_identifier"
+    },
+    {
+      "feature": "ECE Flag Count",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Flow ID",
+      "dtype": "str",
+      "reason": "leakage_identifier"
+    },
+    {
+      "feature": "Fwd Act Data Pkts",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Bulk Rate Avg",
+      "dtype": "float32",
+      "reason": "constant_zero_variance"
+    },
+    {
+      "feature": "Fwd Bytes/Bulk Avg",
+      "dtype": "float32",
+      "reason": "constant_zero_variance"
+    },
+    {
+      "feature": "Fwd IAT Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd IAT Mean",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd IAT Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd IAT Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd IAT Total",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd PSH Flags",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Packet Length Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Packet Length Mean",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Packet Length Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Packet Length Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Packet/Bulk Avg",
+      "dtype": "float32",
+      "reason": "constant_zero_variance"
+    },
+    {
+      "feature": "Fwd Seg Size Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd Segment Size Avg",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Fwd URG Flags",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Idle Max",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Idle Min",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Idle Std",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Label",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "Packet Length Variance",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Protocol",
+      "dtype": "float32",
+      "reason": "replaced_by_categorical_encoding (protocol_name via OneHotEncoder)"
+    },
+    {
+      "feature": "Src IP",
+      "dtype": "str",
+      "reason": "leakage_identifier"
+    },
+    {
+      "feature": "Subflow Bwd Bytes",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Subflow Bwd Packets",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Subflow Fwd Bytes",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Subflow Fwd Packets",
+      "dtype": "float32",
+      "reason": "deferred_redundant_cicflowmeter_stat (excluded from compact live-parity allowlist)"
+    },
+    {
+      "feature": "Timestamp",
+      "dtype": "str",
+      "reason": "leakage_identifier"
+    },
+    {
+      "feature": "attack_category",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "original_label",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "raw_label",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    },
+    {
+      "feature": "source_session",
+      "dtype": "str",
+      "reason": "leakage_identifier"
+    },
+    {
+      "feature": "target_category",
+      "dtype": "str",
+      "reason": "target_label_or_raw_label"
+    }
+  ],
+  "excluded_target_columns": [
+    "Label",
+    "Category",
+    "Attack Name",
+    "original_label",
+    "attack_category",
+    "raw_label",
+    "target_category"
+  ],
+  "excluded_leakage_identifiers": [
+    "Flow ID",
+    "Src IP",
+    "Dst IP",
+    "Timestamp",
+    "source_session"
+  ],
+  "excluded_constant_columns": [
+    "Bwd URG Flags",
+    "Fwd Bulk Rate Avg",
+    "Fwd Bytes/Bulk Avg",
+    "Fwd Packet/Bulk Avg"
+  ],
+  "unavailable_candidate_features": [],
+  "data_types": {
+    "Src Port": "float32",
+    "Dst Port": "float32",
+    "Flow Duration": "float32",
+    "Total Fwd Packet": "float32",
+    "Total Bwd packets": "float32",
+    "Total Length of Fwd Packet": "float32",
+    "Total Length of Bwd Packet": "float32",
+    "Flow Bytes/s": "float32",
+    "Flow Packets/s": "float32",
+    "Flow IAT Mean": "float32",
+    "Flow IAT Std": "float32",
+    "Flow IAT Max": "float32",
+    "Flow IAT Min": "float32",
+    "Fwd Packets/s": "float32",
+    "Bwd Packets/s": "float32",
+    "Packet Length Min": "float32",
+    "Packet Length Max": "float32",
+    "Packet Length Mean": "float32",
+    "Packet Length Std": "float32",
+    "Average Packet Size": "float32",
+    "FIN Flag Count": "float32",
+    "SYN Flag Count": "float32",
+    "RST Flag Count": "float32",
+    "PSH Flag Count": "float32",
+    "ACK Flag Count": "float32",
+    "URG Flag Count": "float32",
+    "Down/Up Ratio": "float32",
+    "Fwd Header Length": "float32",
+    "Bwd Header Length": "float32",
+    "FWD Init Win Bytes": "float32",
+    "Bwd Init Win Bytes": "float32",
+    "Active Mean": "float32",
+    "Idle Mean": "float32",
+    "total_packets": "float64",
+    "total_bytes": "float64",
+    "bytes_per_packet": "float64",
+    "fwd_bwd_packet_ratio": "float64",
+    "syn_ack_ratio": "float64",
+    "protocol_name": "string (categorical)",
+    "traffic_direction": "string (categorical)"
+  },
+  "encoding_requirements": {
+    "Src Port": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Dst Port": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow Duration": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Total Fwd Packet": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Total Bwd packets": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Total Length of Fwd Packet": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Total Length of Bwd Packet": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow Bytes/s": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow Packets/s": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow IAT Mean": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow IAT Std": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow IAT Max": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Flow IAT Min": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Fwd Packets/s": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Bwd Packets/s": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Packet Length Min": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Packet Length Max": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Packet Length Mean": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Packet Length Std": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Average Packet Size": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "FIN Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "SYN Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "RST Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "PSH Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "ACK Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "URG Flag Count": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Down/Up Ratio": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Fwd Header Length": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Bwd Header Length": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "FWD Init Win Bytes": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Bwd Init Win Bytes": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Active Mean": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "Idle Mean": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "total_packets": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "total_bytes": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "bytes_per_packet": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "fwd_bwd_packet_ratio": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "syn_ack_ratio": "median_imputation_with_missing_indicator (unscaled for trees)",
+    "protocol_name": "most_frequent_imputation + OneHotEncoder(handle_unknown='ignore')",
+    "traffic_direction": "most_frequent_imputation + OneHotEncoder(handle_unknown='ignore')"
+  },
+  "protocol_encoding_audit": {
+    "raw_column": "Protocol",
+    "raw_dtype": "float32",
+    "observed_unique_values": [
+      0.0,
+      6.0,
+      17.0
+    ],
+    "raw_value_counts": {
+      "6.0": 82908,
+      "17.0": 75916,
+      "0.0": 6031
+    },
+    "mapped_categorical_feature": "protocol_name",
+    "mapped_value_counts": {
+      "TCP": 82908,
+      "UDP": 75916,
+      "HOPOPT": 6031
+    },
+    "treated_as_categorical": true,
+    "encoder": "OneHotEncoder(handle_unknown='ignore', sparse_output=False)",
+    "justification": "IANA protocol numbers (0=HOPOPT, 6=TCP, 17=UDP) are nominal codes without continuous metric ordering; numeric Protocol is excluded from numeric features and encoded via protocol_name OHE."
+  },
+  "scaling_default_for_trees": false,
+  "missing_value_indicators_enabled": true,
+  "leakage_check_passed": true
+}

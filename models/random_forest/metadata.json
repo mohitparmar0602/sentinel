@@ -1,0 +1,134 @@
+{
+  "model_name": "random_forest",
+  "model_version": "rf-20261127-1519",
+  "algorithm": "RandomForestClassifier",
+  "trained_at": "2026-11-27T15:19:36.574220+00:00",
+  "random_state": 42,
+  "preprocessing_artifact": "C:\\Users\\asus 2\\projects\\capstone\\models\\preprocessing\\preprocessing_pipeline.joblib",
+  "feature_manifest": "C:\\Users\\asus 2\\projects\\capstone\\data\\processed\\feature_manifest.json",
+  "canonical_class_mapping": {
+    "0": "Benign",
+    "1": "DoS",
+    "2": "DDoS",
+    "3": "Reconnaissance",
+    "4": "Web-based",
+    "5": "Brute Force",
+    "6": "Spoofing",
+    "7": "Mirai"
+  },
+  "preprocessed_feature_count": 46,
+  "dataset_split": {
+    "train_rows": 121610,
+    "val_rows": 21766,
+    "grouping": "Src IP"
+  },
+  "selected_config": "rf_reg_d5_leaf250",
+  "hyperparameters": {
+    "n_estimators": 180,
+    "max_depth": 5,
+    "min_samples_leaf": 250,
+    "max_features": 0.2,
+    "class_weight": "balanced_subsample"
+  },
+  "validation_metrics": {
+    "config_name": "rf_reg_d5_leaf250",
+    "hyperparameters": {
+      "n_estimators": 180,
+      "max_depth": 5,
+      "min_samples_leaf": 250,
+      "max_features": 0.2,
+      "class_weight": "balanced_subsample"
+    },
+    "training_time_sec": 5.1754,
+    "val_inference_ms_per_flow": 0.00484,
+    "val_accuracy": 0.3156,
+    "val_macro_f1": 0.2079,
+    "val_weighted_f1": 0.2345,
+    "val_benign_fpr": 0.1615
+  },
+  "all_validation_trials": [
+    {
+      "config_name": "rf_baseline",
+      "hyperparameters": {
+        "n_estimators": 150,
+        "max_depth": 24,
+        "min_samples_leaf": 2,
+        "max_features": "sqrt",
+        "class_weight": "balanced_subsample"
+      },
+      "training_time_sec": 7.034,
+      "val_inference_ms_per_flow": 0.00484,
+      "val_accuracy": 0.1818,
+      "val_macro_f1": 0.1432,
+      "val_weighted_f1": 0.1596,
+      "val_benign_fpr": 0.8369
+    },
+    {
+      "config_name": "rf_deep_reg",
+      "hyperparameters": {
+        "n_estimators": 220,
+        "max_depth": 32,
+        "min_samples_leaf": 1,
+        "max_features": "sqrt",
+        "class_weight": "balanced_subsample"
+      },
+      "training_time_sec": 9.7037,
+      "val_inference_ms_per_flow": 0.00743,
+      "val_accuracy": 0.1827,
+      "val_macro_f1": 0.1392,
+      "val_weighted_f1": 0.1592,
+      "val_benign_fpr": 0.8446
+    },
+    {
+      "config_name": "rf_balanced",
+      "hyperparameters": {
+        "n_estimators": 200,
+        "max_depth": 28,
+        "min_samples_leaf": 2,
+        "max_features": "sqrt",
+        "class_weight": "balanced"
+      },
+      "training_time_sec": 7.632,
+      "val_inference_ms_per_flow": 0.00685,
+      "val_accuracy": 0.1769,
+      "val_macro_f1": 0.1407,
+      "val_weighted_f1": 0.1555,
+      "val_benign_fpr": 0.8462
+    },
+    {
+      "config_name": "rf_reg_d6_leaf100",
+      "hyperparameters": {
+        "n_estimators": 150,
+        "max_depth": 6,
+        "min_samples_leaf": 100,
+        "max_features": 0.25,
+        "class_weight": "balanced_subsample"
+      },
+      "training_time_sec": 6.3284,
+      "val_inference_ms_per_flow": 0.00436,
+      "val_accuracy": 0.3086,
+      "val_macro_f1": 0.2067,
+      "val_weighted_f1": 0.2397,
+      "val_benign_fpr": 0.2002
+    },
+    {
+      "config_name": "rf_reg_d5_leaf250",
+      "hyperparameters": {
+        "n_estimators": 180,
+        "max_depth": 5,
+        "min_samples_leaf": 250,
+        "max_features": 0.2,
+        "class_weight": "balanced_subsample"
+      },
+      "training_time_sec": 5.1754,
+      "val_inference_ms_per_flow": 0.00484,
+      "val_accuracy": 0.3156,
+      "val_macro_f1": 0.2079,
+      "val_weighted_f1": 0.2345,
+      "val_benign_fpr": 0.1615
+    }
+  ],
+  "model_size_mb": 1.282,
+  "artifact_path": "C:\\Users\\asus 2\\projects\\capstone\\models\\random_forest\\model.joblib",
+  "artifact_sha256": "72c02ccd69ea384bd8b4c67450427c69b66cf186aab72a9cd3347cc08c9d6114"
+}

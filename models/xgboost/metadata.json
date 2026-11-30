@@ -1,0 +1,155 @@
+{
+  "model_name": "xgboost",
+  "model_version": "xgb-20261127-1520",
+  "algorithm": "XGBClassifier",
+  "trained_at": "2026-11-27T15:20:46.553300+00:00",
+  "random_state": 42,
+  "preprocessing_artifact": "C:\\Users\\asus 2\\projects\\capstone\\models\\preprocessing\\preprocessing_pipeline.joblib",
+  "feature_manifest": "C:\\Users\\asus 2\\projects\\capstone\\data\\processed\\feature_manifest.json",
+  "canonical_class_mapping": {
+    "0": "Benign",
+    "1": "DoS",
+    "2": "DDoS",
+    "3": "Reconnaissance",
+    "4": "Web-based",
+    "5": "Brute Force",
+    "6": "Spoofing",
+    "7": "Mirai"
+  },
+  "preprocessed_feature_count": 46,
+  "dataset_split": {
+    "train_rows": 121610,
+    "val_rows": 21766,
+    "grouping": "Src IP"
+  },
+  "selected_config": "xgb_unweighted_reg_d2",
+  "hyperparameters": {
+    "n_estimators": 150,
+    "max_depth": 2,
+    "learning_rate": 0.05,
+    "min_child_weight": 300,
+    "reg_lambda": 200.0,
+    "subsample": 0.6,
+    "colsample_bytree": 0.3,
+    "use_weights": false
+  },
+  "validation_metrics": {
+    "config_name": "xgb_unweighted_reg_d2",
+    "hyperparameters": {
+      "n_estimators": 150,
+      "max_depth": 2,
+      "learning_rate": 0.05,
+      "min_child_weight": 300,
+      "reg_lambda": 200.0,
+      "subsample": 0.6,
+      "colsample_bytree": 0.3,
+      "use_weights": false
+    },
+    "training_time_sec": 6.1862,
+    "val_inference_ms_per_flow": 0.00127,
+    "val_accuracy": 0.3846,
+    "val_macro_f1": 0.2477,
+    "val_weighted_f1": 0.337,
+    "val_benign_fpr": 0.2135
+  },
+  "all_validation_trials": [
+    {
+      "config_name": "xgb_weighted_d7",
+      "hyperparameters": {
+        "n_estimators": 180,
+        "max_depth": 7,
+        "learning_rate": 0.1,
+        "min_child_weight": 1,
+        "reg_lambda": 1.0,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "use_weights": true
+      },
+      "training_time_sec": 12.0885,
+      "val_inference_ms_per_flow": 0.00397,
+      "val_accuracy": 0.1829,
+      "val_macro_f1": 0.1497,
+      "val_weighted_f1": 0.1634,
+      "val_benign_fpr": 0.7874
+    },
+    {
+      "config_name": "xgb_weighted_d9",
+      "hyperparameters": {
+        "n_estimators": 220,
+        "max_depth": 9,
+        "learning_rate": 0.08,
+        "min_child_weight": 1,
+        "reg_lambda": 1.0,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "use_weights": true
+      },
+      "training_time_sec": 22.5339,
+      "val_inference_ms_per_flow": 0.00837,
+      "val_accuracy": 0.1781,
+      "val_macro_f1": 0.1461,
+      "val_weighted_f1": 0.157,
+      "val_benign_fpr": 0.8355
+    },
+    {
+      "config_name": "xgb_unweighted_d8",
+      "hyperparameters": {
+        "n_estimators": 200,
+        "max_depth": 8,
+        "learning_rate": 0.1,
+        "min_child_weight": 1,
+        "reg_lambda": 1.0,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "use_weights": false
+      },
+      "training_time_sec": 18.458,
+      "val_inference_ms_per_flow": 0.00558,
+      "val_accuracy": 0.2009,
+      "val_macro_f1": 0.1545,
+      "val_weighted_f1": 0.1801,
+      "val_benign_fpr": 0.7424
+    },
+    {
+      "config_name": "xgb_weighted_reg_d3",
+      "hyperparameters": {
+        "n_estimators": 150,
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "min_child_weight": 200,
+        "reg_lambda": 100.0,
+        "subsample": 0.6,
+        "colsample_bytree": 0.35,
+        "use_weights": true
+      },
+      "training_time_sec": 5.8247,
+      "val_inference_ms_per_flow": 0.0022,
+      "val_accuracy": 0.2916,
+      "val_macro_f1": 0.2196,
+      "val_weighted_f1": 0.2629,
+      "val_benign_fpr": 0.3568
+    },
+    {
+      "config_name": "xgb_unweighted_reg_d2",
+      "hyperparameters": {
+        "n_estimators": 150,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "min_child_weight": 300,
+        "reg_lambda": 200.0,
+        "subsample": 0.6,
+        "colsample_bytree": 0.3,
+        "use_weights": false
+      },
+      "training_time_sec": 6.1862,
+      "val_inference_ms_per_flow": 0.00127,
+      "val_accuracy": 0.3846,
+      "val_macro_f1": 0.2477,
+      "val_weighted_f1": 0.337,
+      "val_benign_fpr": 0.2135
+    }
+  ],
+  "model_size_mb": 0.85,
+  "artifact_path": "C:\\Users\\asus 2\\projects\\capstone\\models\\xgboost\\model.json",
+  "artifact_sha256": "c0ee5d2f018a924dc42b3acf069bcf7f10de69f8a3a916429f9e10655c63a8ee"
+}

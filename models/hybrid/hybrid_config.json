@@ -1,0 +1,148 @@
+{
+  "hybrid_version": "hybrid-xgboost+if+rules-v2",
+  "selected_classifier": "xgboost",
+  "confidence_threshold": 0.6,
+  "attack_probability_gate": 0.85,
+  "anomaly_threshold": 0.8,
+  "if_calibrated_p95": 0.6536,
+  "critical_threshold": 0.8,
+  "model_versions": {
+    "random_forest": "rf-20261127-1519",
+    "xgboost": "xgb-20261127-1520",
+    "isolation_forest": "if-20261130-0750"
+  },
+  "artifact_sha256": {
+    "preprocessing": "7edfa4c78c90d459945766452b38c6fca2ddf1ee8fbf345875fea98cd7202447",
+    "random_forest": "72c02ccd69ea384bd8b4c67450427c69b66cf186aab72a9cd3347cc08c9d6114",
+    "xgboost": "c0ee5d2f018a924dc42b3acf069bcf7f10de69f8a3a916429f9e10655c63a8ee",
+    "isolation_forest": "27915376525e7d7a94916fb9eabe74bdd004f8314458090c8f3b70cf0e5a87b8"
+  },
+  "selection_basis": "Locked strictly on validation.parquet (highest Macro-F1 + validation FPR sweep)",
+  "validation_summary": {
+    "random_forest_macro_f1": 0.2079,
+    "xgboost_macro_f1": 0.2477,
+    "rf_hybrid_binary_metrics": {
+      "binary_precision": 0.956,
+      "binary_recall": 0.7735,
+      "attack_detection_rate": 0.7735,
+      "false_positive_rate": 0.1452
+    },
+    "xgb_hybrid_binary_metrics": {
+      "binary_precision": 0.9627,
+      "binary_recall": 0.7908,
+      "attack_detection_rate": 0.7908,
+      "false_positive_rate": 0.1249
+    },
+    "rf_hybrid_outcomes": {
+      "Normal Traffic": 7036,
+      "Classified Attack": 13910,
+      "Unclassified Anomaly": 234,
+      "Uncertain Prediction": 586
+    },
+    "xgb_hybrid_outcomes": {
+      "Normal Traffic": 6219,
+      "Classified Attack": 14135,
+      "Unclassified Anomaly": 224,
+      "Uncertain Prediction": 1188
+    }
+  },
+  "threshold_tradeoff_validation": [
+    {
+      "attack_probability_gate": 0.5,
+      "anomaly_threshold": 0.6536,
+      "binary_precision": 0.9298,
+      "binary_recall": 0.8458,
+      "attack_detection_rate": 0.8458,
+      "false_positive_rate": 0.2604
+    },
+    {
+      "attack_probability_gate": 0.5,
+      "anomaly_threshold": 0.75,
+      "binary_precision": 0.9382,
+      "binary_recall": 0.8383,
+      "attack_detection_rate": 0.8383,
+      "false_positive_rate": 0.2252
+    },
+    {
+      "attack_probability_gate": 0.5,
+      "anomaly_threshold": 0.8,
+      "binary_precision": 0.9408,
+      "binary_recall": 0.8367,
+      "attack_detection_rate": 0.8367,
+      "false_positive_rate": 0.2147
+    },
+    {
+      "attack_probability_gate": 0.5,
+      "anomaly_threshold": 0.85,
+      "binary_precision": 0.9409,
+      "binary_recall": 0.8357,
+      "attack_detection_rate": 0.8357,
+      "false_positive_rate": 0.2142
+    },
+    {
+      "attack_probability_gate": 0.75,
+      "anomaly_threshold": 0.6536,
+      "binary_precision": 0.9309,
+      "binary_recall": 0.8383,
+      "attack_detection_rate": 0.8383,
+      "false_positive_rate": 0.2539
+    },
+    {
+      "attack_probability_gate": 0.75,
+      "anomaly_threshold": 0.75,
+      "binary_precision": 0.9394,
+      "binary_recall": 0.8304,
+      "attack_detection_rate": 0.8304,
+      "false_positive_rate": 0.2187
+    },
+    {
+      "attack_probability_gate": 0.75,
+      "anomaly_threshold": 0.8,
+      "binary_precision": 0.942,
+      "binary_recall": 0.8286,
+      "attack_detection_rate": 0.8286,
+      "false_positive_rate": 0.2082
+    },
+    {
+      "attack_probability_gate": 0.75,
+      "anomaly_threshold": 0.85,
+      "binary_precision": 0.942,
+      "binary_recall": 0.8275,
+      "attack_detection_rate": 0.8275,
+      "false_positive_rate": 0.2077
+    },
+    {
+      "attack_probability_gate": 0.85,
+      "anomaly_threshold": 0.6536,
+      "binary_precision": 0.9505,
+      "binary_recall": 0.8037,
+      "attack_detection_rate": 0.8037,
+      "false_positive_rate": 0.1706
+    },
+    {
+      "attack_probability_gate": 0.85,
+      "anomaly_threshold": 0.75,
+      "binary_precision": 0.9599,
+      "binary_recall": 0.7939,
+      "attack_detection_rate": 0.7939,
+      "false_positive_rate": 0.1354
+    },
+    {
+      "attack_probability_gate": 0.85,
+      "anomaly_threshold": 0.8,
+      "binary_precision": 0.9627,
+      "binary_recall": 0.7908,
+      "attack_detection_rate": 0.7908,
+      "false_positive_rate": 0.1249
+    },
+    {
+      "attack_probability_gate": 0.85,
+      "anomaly_threshold": 0.85,
+      "binary_precision": 0.9628,
+      "binary_recall": 0.7891,
+      "attack_detection_rate": 0.7891,
+      "false_positive_rate": 0.1244
+    }
+  ],
+  "created_at": "2026-11-30T07:50:29.792320+00:00"
+}

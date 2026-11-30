@@ -1,0 +1,125 @@
+{
+  "cross_split_pair_counts": {
+    "train_val": 2,
+    "train_test": 2,
+    "val_test": 2
+  },
+  "distinct_collision_feature_vectors": 4,
+  "collisions": [
+    {
+      "feature_hash": "133145632660564690",
+      "total_records": 2,
+      "splits_present": [
+        "test",
+        "validation"
+      ],
+      "records_per_split": {
+        "validation": 1,
+        "test": 1
+      },
+      "canonical_classes": {
+        "Spoofing": 1,
+        "DDoS": 1
+      },
+      "original_labels": {
+        "DNS_Spoofing": 1,
+        "DDoS-UDP_Fragmentation": 1
+      },
+      "conflicting_labels": true,
+      "sample_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 139977.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "feature_hash": "5898416044705020672",
+      "total_records": 2,
+      "splits_present": [
+        "test",
+        "train"
+      ],
+      "records_per_split": {
+        "train": 1,
+        "test": 1
+      },
+      "canonical_classes": {
+        "DoS": 2
+      },
+      "original_labels": {
+        "DoS-UDP_Flood": 2
+      },
+      "conflicting_labels": false,
+      "sample_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 1.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "feature_hash": "11569991007589397088",
+      "total_records": 6,
+      "splits_present": [
+        "train",
+        "validation"
+      ],
+      "records_per_split": {
+        "train": 5,
+        "validation": 1
+      },
+      "canonical_classes": {
+        "DDoS": 3,
+        "Mirai": 3
+      },
+      "original_labels": {
+        "Mirai-udpplain": 2,
+        "DDoS-UDP_Flood": 1,
+        "DDoS-ICMP_Fragmentation": 1,
+        "DDoS-UDP_Fragmentation": 1,
+        "Mirai-greip_flood": 1
+      },
+      "conflicting_labels": true,
+      "sample_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 3.0,
+        "Total Fwd Packet": 2.0
+      }
+    },
+    {
+      "feature_hash": "16215790326363304986",
+      "total_records": 5,
+      "splits_present": [
+        "test",
+        "train",
+        "validation"
+      ],
+      "records_per_split": {
+        "train": 2,
+        "test": 2,
+        "validation": 1
+      },
+      "canonical_classes": {
+        "DoS": 4,
+        "DDoS": 1
+      },
+      "original_labels": {
+        "DoS-UDP_Flood": 4,
+        "DDoS-ICMP_Flood": 1
+      },
+      "conflicting_labels": true,
+      "sample_signature": {
+        "Src Port": 0,
+        "Dst Port": 0,
+        "Protocol": 0.0,
+        "Flow Duration": 0.0,
+        "Total Fwd Packet": 2.0
+      }
+    }
+  ]
+}

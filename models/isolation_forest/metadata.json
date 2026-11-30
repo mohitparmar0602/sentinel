@@ -1,0 +1,141 @@
+{
+  "model_name": "isolation_forest",
+  "model_version": "if-20261130-0750",
+  "algorithm": "IsolationForest",
+  "trained_at": "2026-11-30T07:50:09.747397+00:00",
+  "random_state": 42,
+  "trained_exclusively_on_benign": true,
+  "benign_train_samples": 21421,
+  "preprocessing_artifact": "C:\\Users\\asus 2\\projects\\capstone\\models\\preprocessing\\preprocessing_pipeline.joblib",
+  "target_benign_fpr": 0.05,
+  "calibrated_threshold": 0.6536,
+  "normalization_bounds": {
+    "low_ref_p5": -0.1295092692630222,
+    "high_ref_p99": 0.0486466415991959
+  },
+  "training_time_sec": 0.6057,
+  "val_inference_ms_per_flow": 0.01045,
+  "model_size_mb": 9.689,
+  "validation_evaluation": {
+    "benign_false_positive_rate": 0.0504,
+    "overall_attack_detection_rate": 0.1307,
+    "benign_score_summary": {
+      "mean": 0.2473,
+      "median": 0.2085,
+      "p95": 0.6536
+    },
+    "attack_score_summary": {
+      "mean": 0.3094,
+      "median": 0.2583,
+      "p95": 0.7657
+    },
+    "per_category_anomaly_rate": {
+      "Benign": {
+        "support": 4285,
+        "flagged_rate": 0.0504,
+        "mean_anomaly_score": 0.2473,
+        "p95_anomaly_score": 0.6536
+      },
+      "DoS": {
+        "support": 3094,
+        "flagged_rate": 0.5171,
+        "mean_anomaly_score": 0.5594,
+        "p95_anomaly_score": 1.0
+      },
+      "DDoS": {
+        "support": 4141,
+        "flagged_rate": 0.0478,
+        "mean_anomaly_score": 0.2401,
+        "p95_anomaly_score": 0.6372
+      },
+      "Reconnaissance": {
+        "support": 1741,
+        "flagged_rate": 0.0046,
+        "mean_anomaly_score": 0.1708,
+        "p95_anomaly_score": 0.2904
+      },
+      "Web-based": {
+        "support": 2958,
+        "flagged_rate": 0.0108,
+        "mean_anomaly_score": 0.2112,
+        "p95_anomaly_score": 0.4907
+      },
+      "Brute Force": {
+        "support": 1156,
+        "flagged_rate": 0.0285,
+        "mean_anomaly_score": 0.2536,
+        "p95_anomaly_score": 0.5909
+      },
+      "Spoofing": {
+        "support": 3474,
+        "flagged_rate": 0.0941,
+        "mean_anomaly_score": 0.3281,
+        "p95_anomaly_score": 0.8706
+      },
+      "Mirai": {
+        "support": 917,
+        "flagged_rate": 0.0949,
+        "mean_anomaly_score": 0.3587,
+        "p95_anomaly_score": 0.7921
+      }
+    }
+  },
+  "benign_baseline_profile": {
+    "Flow Packets/s": {
+      "median": 0.2087,
+      "p90": 71.6104,
+      "p95": 171.902,
+      "p99": 1000000.0
+    },
+    "Flow Bytes/s": {
+      "median": 8.4712,
+      "p90": 10392.34,
+      "p95": 43404.6604,
+      "p99": 15500000.0
+    },
+    "Flow Duration": {
+      "median": 90283744.0,
+      "p90": 119941616.0,
+      "p95": 119990592.0,
+      "p99": 119999014.4
+    },
+    "Total Fwd Packet": {
+      "median": 7.0,
+      "p90": 25.0,
+      "p95": 33.0,
+      "p99": 1072.6
+    },
+    "Total Bwd packets": {
+      "median": 3.0,
+      "p90": 17.0,
+      "p95": 27.0,
+      "p99": 1050.8
+    },
+    "Average Packet Size": {
+      "median": 65.5,
+      "p90": 333.5454,
+      "p95": 501.08,
+      "p99": 1027.2222
+    },
+    "SYN Flag Count": {
+      "median": 0.0,
+      "p90": 2.0,
+      "p95": 2.0,
+      "p99": 2.0
+    },
+    "RST Flag Count": {
+      "median": 0.0,
+      "p90": 0.0,
+      "p95": 1.0,
+      "p99": 2.0
+    },
+    "Flow IAT Mean": {
+      "median": 4999977.5,
+      "p90": 20487688.0,
+      "p95": 45006848.0,
+      "p99": 60006738.4
+    }
+  },
+  "artifact_sha256": "27915376525e7d7a94916fb9eabe74bdd004f8314458090c8f3b70cf0e5a87b8",
+  "artifact_path": "C:\\Users\\asus 2\\projects\\capstone\\models\\isolation_forest\\model.joblib"
+}

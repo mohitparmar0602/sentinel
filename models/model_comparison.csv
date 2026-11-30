@@ -1,0 +1,6 @@
+configuration,split,accuracy,macro_f1,weighted_f1,roc_auc_ovr,attack_detection_rate,false_positive_rate,avg_inference_ms
+A. Random Forest only,test,0.3192,0.2184,0.2876,0.6685,0.6191,0.1462,0.00438
+B. XGBoost only,test,0.3723,0.2232,0.32,0.6848,0.7079,0.2257,0.00169
+C. Isolation Forest only (Binary Anomaly),test,,,,,0.28,0.0604,0.01222
+D. Random Forest + Isolation Forest + Rules,test,0.3192,0.2184,0.2876,0.6685,0.6194,0.1348,0.0166
+E. XGBoost + Isolation Forest + Rules,test,0.3723,0.2232,0.32,0.6848,0.6627,0.2035,0.01391
