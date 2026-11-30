@@ -31,6 +31,12 @@ def render_threat_detection_page() -> None:
         conf_thresh = float(
             get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold))
         )
+        atk_gate = float(
+            get_setting(session, "attack_probability_gate", str(settings.attack_probability_gate))
+        )
+        anom_thresh = float(
+            get_setting(session, "anomaly_score_threshold", str(settings.anomaly_score_threshold))
+        )
 
         f1, f2, f3, f4, f5 = st.columns(5)
         cat_filter = f1.selectbox(
@@ -118,6 +124,18 @@ def render_threat_detection_page() -> None:
         sel = alert_options[chosen_lbl]
         qualified = qualify_detection_status(sel.detection_status, sel.model_confidence, conf_thresh)
         atk_prob = float(getattr(sel, "attack_probability", 0.0))
+        rule_hits = json.loads(sel.rule_hits_json or "[]")
+        if sel.detection_status == "Unclassified Anomaly — Requires Investigation":
+            escalation_basis = f"Isolation Forest Anomaly Score ({sel.anomaly_score:.3f} ≥ {anom_thresh:.2f})"
+        else:
+            triggers = []
+            if atk_prob >= atk_gate:
+                triggers.append(f"Attack Probability ≥ {atk_gate:.0%}")
+            if sel.anomaly_score >= anom_thresh:
+                triggers.append(f"Anomaly Score ≥ {anom_thresh:.2f}")
+            if rule_hits:
+                triggers.append(f"Rules ({', '.join(rule_hits)})")
+            escalation_basis = " + ".join(triggers) if triggers else f"Classification gate ({atk_prob:.1%})"
 
         st.markdown(
             f"""
@@ -127,6 +145,7 @@ def render_threat_detection_page() -> None:
                     {severity_badge(sel.severity)}
                 </div>
                 <div style="margin-top:4px;font-size:0.84rem;color:#363E49;"><strong>Assessment:</strong> {qualified}</div>
+                <div style="margin-top:2px;font-size:0.82rem;color:#525D6A;"><strong>Escalation Trigger:</strong> {escalation_basis}</div>
                 <hr style="border-color:rgba(13,15,18,0.10);margin:8px 0;"/>
                 <strong>Affected Device:</strong> {device_map.get(sel.device_id, sel.source_ip)} &nbsp;|&nbsp;
                 <strong>Flow Endpoints:</strong> <span class="mono">{sel.source_ip}:{sel.source_port} -> {sel.destination_ip}:{sel.destination_port}</span> ({sel.protocol})<br/>
@@ -146,7 +165,6 @@ def render_threat_detection_page() -> None:
         else:
             st.info(sel.evidence_summary)
 
-        rule_hits = json.loads(sel.rule_hits_json or "[]")
         if rule_hits:
             st.markdown("**Triggered Traffic Rules:** " + ", ".join(f"`{r}`" for r in rule_hits))
 

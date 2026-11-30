@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from config.constants import CATEGORY_COLORS
 from config.settings import get_settings
 from dashboard.components import render_kpi_card, render_page_header
 from dashboard.styles import style_plotly_fig
@@ -18,6 +19,7 @@ from src.database.repository import (
     get_setting,
     list_recent_flows,
 )
+from src.detection.explainer import qualify_detection_status
 from src.detection.hybrid_engine import HybridDetectionEngine
 from src.monitoring.packet_capture import (
     capture_live_flows,
@@ -246,6 +248,9 @@ def render_network_monitor_page() -> None:
     with get_db_session(settings.database_url) as session:
         recent_flows = list_recent_flows(session, limit=150)
         total_flows_in_db = get_dashboard_summary(session)["total_flows"]
+        conf_th = float(
+            get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold))
+        )
 
     if not recent_flows:
         st.caption("No traffic flows recorded yet.")
@@ -253,7 +258,7 @@ def render_network_monitor_page() -> None:
 
     flow_rows = [
         {
-            "Time": f.timestamp.strftime("%Y-%m-%d %H:%M:%S") if f.timestamp else "",
+            "Time (UTC)": f.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC") if f.timestamp else "",
             "Mode": f.source_mode,
             "Source IP": f.source_ip,
             "Src Port": f.source_port,
@@ -264,7 +269,7 @@ def render_network_monitor_page() -> None:
             "Bytes": f.byte_count,
             "Pkt Rate (/s)": round(f.packet_rate, 1),
             "Direction": f.direction,
-            "Detection Status": f.detection_status,
+            "Detection Status": qualify_detection_status(f.detection_status, f.confidence, conf_th),
             "Prediction": f.predicted_category,
             "Attack Prob.": f"{float(getattr(f, 'attack_probability', 0.0)):.1%}",
             "Class Conf.": f"{f.confidence:.1%}",
@@ -278,22 +283,54 @@ def render_network_monitor_page() -> None:
     with k1:
         render_kpi_card("Displayed Flows", len(df_view), f"Recent window (DB total: {total_flows_in_db:,})", "blue")
     with k2:
+        peak_rate = float(df_view["Pkt Rate (/s)"].max())
         render_kpi_card(
             "Peak Packet Rate",
-            f"{df_view['Pkt Rate (/s)'].max():,.1f}/s",
-            "Observed across recent flows",
+            f"{peak_rate:,.1f}/s",
+            "Observed across displayed window",
             "cyan",
         )
     with k3:
         mal_n = int((df_view["Prediction"] != "Benign").sum())
         render_kpi_card("Flagged in Window", mal_n, "Non-benign predictions", "red" if mal_n else "green")
 
+    df_plot = df_view.iloc[::-1].copy().reset_index(drop=True)
+    df_plot["Flow #"] = [f"#{i + 1}" for i in range(len(df_plot))]
+    df_plot["Log Pkt Rate (/s)"] = df_plot["Pkt Rate (/s)"].clip(lower=0.5)
     fig_rate = px.bar(
-        df_view.head(50).iloc[::-1],
-        x="Time",
-        y="Pkt Rate (/s)",
+        df_plot,
+        x="Flow #",
+        y="Log Pkt Rate (/s)",
         color="Prediction",
-        title="Packet Rate Across Recent Analysed Flows",
+        color_discrete_map=CATEGORY_COLORS,
+        log_y=True,
+        hover_data={
+            "Flow #": True,
+            "Time (UTC)": True,
+            "Pkt Rate (/s)": ":,.1f",
+            "Log Pkt Rate (/s)": False,
+            "Detection Status": True,
+        },
+        title="Packet Rate Across Analysed Flows (Log Scale, Oldest → Newest)",
     )
-    st.plotly_chart(style_plotly_fig(fig_rate, height=280), use_container_width=True)
+    if peak_rate >= 1000.0:
+        peak_idx = int(df_plot["Pkt Rate (/s)"].idxmax())
+        fig_rate.add_annotation(
+            x=df_plot.loc[peak_idx, "Flow #"],
+            y=float(df_plot.loc[peak_idx, "Log Pkt Rate (/s)"]),
+            text=f"Peak outlier: {peak_rate:,.1f}/s",
+            showarrow=True,
+            arrowhead=2,
+            yshift=6,
+            font=dict(size=11, color="#DC2626"),
+        )
+    styled_rate = style_plotly_fig(fig_rate, height=300)
+    styled_rate.update_layout(
+        yaxis_title="Packet Rate (/s, log10)",
+        xaxis_title=f"Chronological Flow Sequence ({len(df_plot)} flows in window)",
+        xaxis=dict(nticks=min(12, len(df_plot))),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, title_text=""),
+        margin=dict(l=52, r=20, t=58, b=44),
+    )
+    st.plotly_chart(styled_rate, use_container_width=True, config={"displayModeBar": False})
     st.dataframe(df_view, use_container_width=True, hide_index=True)

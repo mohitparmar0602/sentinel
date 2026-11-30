@@ -263,3 +263,33 @@ def test_clear_telemetry_data_preserves_settings_and_audit_logs(tmp_path: Path) 
         assert get_dashboard_summary(session)["total_devices"] == 0
         assert get_setting(session, "attack_probability_gate") == "0.85"
         assert len(get_recent_audit_logs(session, limit=10)) >= 1
+
+
+def test_8class_balanced_sample_discovery_and_gate_consistency() -> None:
+    from config.constants import ATTACK_CATEGORIES
+    from src.monitoring.traffic_replay import list_sample_csvs, load_replay_batch, normalize_uploaded_csv
+
+    samples = [p.name for p in list_sample_csvs()]
+    assert "ciciot2023_test_replay_8class_balanced.csv" in samples
+
+    path = Path("data/samples/ciciot2023_test_replay_8class_balanced.csv")
+    df = pd.read_csv(path)
+    assert len(df) == 80
+    assert df["target_category"].value_counts().to_dict() == {cat: 10 for cat in ATTACK_CATEGORIES}
+
+    norm_df, info = normalize_uploaded_csv(df)
+    assert info["rows"] == 80
+    assert info["filled_defaults"] == []
+
+    batch, total = load_replay_batch(path, offset=0, batch_size=80)
+    assert total == 80 and len(batch) == 80
+    assert float(batch.loc[0, "Flow Packets/s"]) >= 1_000_000.0
+
+    engine = HybridDetectionEngine(
+        confidence_threshold=0.60, anomaly_threshold=0.80, critical_threshold=0.80, attack_probability_gate=0.85
+    )
+    results = engine.analyze_batch(batch)
+    assert len(results) == 80
+    for r in results:
+        if r.detection_status == "Classified Attack":
+            assert r.attack_probability >= 0.85 or r.anomaly_score >= 0.80 or bool(r.rule_hits)
