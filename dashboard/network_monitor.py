@@ -12,7 +12,12 @@ from config.settings import get_settings
 from dashboard.components import render_kpi_card, render_page_header
 from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
-from src.database.repository import get_setting, list_recent_flows
+from src.database.repository import (
+    clear_telemetry_data,
+    get_dashboard_summary,
+    get_setting,
+    list_recent_flows,
+)
 from src.detection.hybrid_engine import HybridDetectionEngine
 from src.monitoring.packet_capture import (
     capture_live_flows,
@@ -92,6 +97,11 @@ def render_network_monitor_page() -> None:
             batch_size = st.slider("Batch size (flows)", min_value=5, max_value=100, value=25, step=5)
             offset = st.session_state.get("replay_offset", 0)
             st.caption(f"Current replay cursor: row {offset}")
+            replace_telemetry = st.checkbox(
+                "Replace existing stored telemetry",
+                value=False,
+                help="Clears previously saved demo flows, alerts, and devices before analysing this batch so Overview and Reports reflect only this run.",
+            )
 
         btn_col1, btn_col2, btn_col3 = st.columns(3)
         run_batch = btn_col1.button("Process Replay Batch", type="primary", use_container_width=True)
@@ -133,14 +143,26 @@ def render_network_monitor_page() -> None:
                 return
 
             if not batch_df.empty:
+                actor = st.session_state.get("admin_username", "admin")
                 with get_db_session(settings.database_url) as session:
+                    if replace_telemetry:
+                        cleared = clear_telemetry_data(session)
+                        log_audit_event(
+                            session,
+                            actor=actor,
+                            action="TELEMETRY_CLEARED_FOR_REPLAY",
+                            target_type="telemetry",
+                            details=(
+                                f"Cleared prior telemetry before batch replay "
+                                f"(flows={cleared['flows']}, alerts={cleared['alerts']}, devices={cleared['devices']})."
+                            ),
+                        )
                     summary = process_flow_batch(
                         session=session,
                         df=batch_df,
                         engine=engine,
                         source_mode=mode_source,
                     )
-                    actor = st.session_state.get("admin_username", "admin")
                     log_audit_event(
                         session,
                         actor=actor,
@@ -156,11 +178,12 @@ def render_network_monitor_page() -> None:
                 st.session_state["monitoring_mode"] = (
                     "CSV Upload Analysis" if mode_source == "csv_upload" else "Simulation Mode (CICIoT2023 Replay)"
                 )
+                normal_only = max(summary.benign_detected - summary.uncertain_predictions, 0)
                 st.success(
                     f"Analysed {summary.flows_processed} flows in {summary.avg_inference_ms:.2f} ms/flow — "
                     f"Classified Attacks: {summary.classified_attacks}, "
                     f"Unclassified Anomalies: {summary.unclassified_anomalies}, "
-                    f"Uncertain: {summary.uncertain_predictions}, Benign: {summary.benign_detected}."
+                    f"Uncertain: {summary.uncertain_predictions}, Normal Benign: {normal_only}."
                 )
 
     with tab_live:
@@ -222,6 +245,7 @@ def render_network_monitor_page() -> None:
     st.subheader("Analysed Traffic Flows")
     with get_db_session(settings.database_url) as session:
         recent_flows = list_recent_flows(session, limit=150)
+        total_flows_in_db = get_dashboard_summary(session)["total_flows"]
 
     if not recent_flows:
         st.caption("No traffic flows recorded yet.")
@@ -252,7 +276,7 @@ def render_network_monitor_page() -> None:
 
     k1, k2, k3 = st.columns(3)
     with k1:
-        render_kpi_card("Displayed Flows", len(df_view), "Most recent 150", "blue")
+        render_kpi_card("Displayed Flows", len(df_view), f"Recent window (DB total: {total_flows_in_db:,})", "blue")
     with k2:
         render_kpi_card(
             "Peak Packet Rate",

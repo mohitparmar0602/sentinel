@@ -239,3 +239,27 @@ def test_subtype_uncertain_qualification_and_8class_sample() -> None:
 
     bal = pd.read_csv("data/samples/ciciot2023_test_replay_8class_balanced.csv")
     assert set(bal.head(25)["attack_category"].unique()) == set(ATTACK_CATEGORIES)
+
+
+def test_clear_telemetry_data_preserves_settings_and_audit_logs(tmp_path: Path) -> None:
+    from src.database.repository import clear_telemetry_data, get_setting
+    from src.security.audit_logger import get_recent_audit_logs, log_audit_event
+
+    db_url = f"sqlite:///{(tmp_path / 'clear_telemetry.db').as_posix()}"
+    init_db(db_url)
+    engine = HybridDetectionEngine(confidence_threshold=0.60, anomaly_threshold=0.80, critical_threshold=0.80, attack_probability_gate=0.85)
+    sample = pd.read_csv("data/samples/ciciot2023_test_replay_8class_balanced.csv", nrows=10)
+
+    with get_db_session(db_url) as session:
+        seed_default_settings(session)
+        process_flow_batch(session, sample, engine, source_mode="simulation")
+        log_audit_event(session, actor="admin", action="SIMULATION_BATCH_PROCESSED", target_type="monitoring")
+        assert get_dashboard_summary(session)["total_flows"] == 10
+
+        cleared = clear_telemetry_data(session)
+        assert cleared["flows"] == 10
+        assert get_dashboard_summary(session)["total_flows"] == 0
+        assert get_dashboard_summary(session)["total_alerts"] == 0
+        assert get_dashboard_summary(session)["total_devices"] == 0
+        assert get_setting(session, "attack_probability_gate") == "0.85"
+        assert len(get_recent_audit_logs(session, limit=10)) >= 1

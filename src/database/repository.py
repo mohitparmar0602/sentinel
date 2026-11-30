@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select
 from sqlalchemy.orm import Session
 
 from config.constants import DEVICE_RISK_STATES
@@ -502,4 +502,19 @@ def get_dashboard_summary(session: Session) -> Dict[str, Any]:
         "critical_high_alerts": int(critical_high_alerts),
         "quarantined_devices": int(quarantined_devices),
         "false_positives": int(status_counts.get("False Positive", 0)),
+    }
+
+
+def clear_telemetry_data(session: Session) -> Dict[str, int]:
+    """Clear stored telemetry (investigations, alerts, flows, devices) while keeping settings, admins, models, and audit logs."""
+    inv_deleted = int(session.execute(delete(Investigation)).rowcount or 0)
+    alerts_deleted = int(session.execute(delete(Alert)).rowcount or 0)
+    flows_deleted = int(session.execute(delete(TrafficFlow)).rowcount or 0)
+    devices_deleted = int(session.execute(delete(Device)).rowcount or 0)
+    session.flush()
+    return {
+        "investigations": inv_deleted,
+        "alerts": alerts_deleted,
+        "flows": flows_deleted,
+        "devices": devices_deleted,
     }
