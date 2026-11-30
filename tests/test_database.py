@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from config.settings import get_settings
 from src.database.connection import get_db_session, init_db
 from src.database.repository import (
     create_alert,
@@ -31,7 +32,7 @@ def test_database_and_auth_workflow(tmp_path: Path) -> None:
 
     with get_db_session(db_url) as session:
         assert authenticate_admin(session, "admin", "wrong-password") is None
-        authed = authenticate_admin(session, "admin", "Sentinel@2026!")
+        authed = authenticate_admin(session, "admin", get_settings().admin_default_password)
         assert authed is not None
 
         device = upsert_device(

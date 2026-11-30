@@ -36,15 +36,16 @@ IoT Sentinel AI ships with frozen inference artifacts (`models/random_forest/mod
    - **Repository:** `mohitparmar0602/sentinel`
    - **Branch:** `main`
    - **Main file path:** `app.py`
-3. Under **App Settings → Secrets**, configure production credentials (do not use development defaults in public deployments):
+3. Under **App Settings → Secrets**, configure unique production credentials (`APP_ENV = "production"` strictly rejects missing or known development secrets on startup; never reuse local development passwords in production):
    ```toml
    APP_ENV = "production"
-   SECRET_KEY = "replace-with-strong-random-secret"
    ADMIN_USERNAME = "admin"
-   ADMIN_DEFAULT_PASSWORD = "replace-with-strong-password"
-   # Optional for persistent cloud DB:
-   # DATABASE_URL = "postgresql://user:pass@host:5432/dbname"
+   SECRET_KEY = "YOUR_PRIVATE_RANDOM_SECRET"
+   ADMIN_DEFAULT_PASSWORD = "YOUR_UNIQUE_STRONG_PASSWORD"
+   # Optional persistent database
+   # DATABASE_URL = "YOUR_POSTGRESQL_CONNECTION_STRING"
    ```
+   > **Security Requirement:** Generate a strong `SECRET_KEY` (16+ random characters) and unique `ADMIN_DEFAULT_PASSWORD` (12+ characters). Never commit `.env` or `.streamlit/secrets.toml` to Git.
 4. Deploy and run through the post-deployment acceptance checks (verify SHA-256 checksums on *AI Model Insights*, visit all 9 pages, run a CICIoT2023 replay, test investigation & CSV/PDF downloads, verify authentication & audit logs).
 
 ## Option 2: Hugging Face Spaces (Docker) / Local Container

@@ -3,13 +3,40 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+
+
+DEV_DEFAULT_SECRET_KEY = "dev-local-only-secret-not-for-production"
+DEV_DEFAULT_ADMIN_PASSWORD = "dev-local-ephemeral-password"
+
+KNOWN_INSECURE_DEFAULTS = {
+    "",
+    DEV_DEFAULT_SECRET_KEY,
+    DEV_DEFAULT_ADMIN_PASSWORD,
+    "dev-only-secret-change-in-prod",
+    "change-this-in-production-use-strong-random-key",
+    "Sentinel@2026!",
+    "Sentinel@2026!ChangeMe",
+    "<REPLACE_WITH_LOCAL_RANDOM_SECRET>",
+    "<REPLACE_WITH_LOCAL_ADMIN_PASSWORD>",
+    "<REPLACE_WITH_STRONG_RANDOM_SECRET>",
+    "<REPLACE_WITH_UNIQUE_STRONG_PASSWORD>",
+    "YOUR_PRIVATE_RANDOM_SECRET",
+    "YOUR_UNIQUE_STRONG_PASSWORD",
+    "admin",
+    "password",
+    "changeme",
+}
+
+
+class ProductionConfigurationError(RuntimeError):
+    """Raised when production startup lacks explicitly configured non-default secrets."""
 
 
 def _cfg(key: str, default: str = "") -> str:
@@ -37,6 +64,26 @@ def _detect_cloud_hosted() -> bool:
     )
 
 
+def _resolve_runtime_env() -> str:
+    return _cfg("APP_ENV", "development").strip().lower()
+
+
+def _resolve_secret_key() -> str:
+    env = _resolve_runtime_env()
+    raw = _cfg("SECRET_KEY", "").strip()
+    if env in {"production", "prod"}:
+        return raw
+    return raw or DEV_DEFAULT_SECRET_KEY
+
+
+def _resolve_admin_password() -> str:
+    env = _resolve_runtime_env()
+    raw = _cfg("ADMIN_DEFAULT_PASSWORD", "").strip()
+    if env in {"production", "prod"}:
+        return raw
+    return raw or DEV_DEFAULT_ADMIN_PASSWORD
+
+
 @dataclass(frozen=True)
 class Settings:
     """Central configuration for paths, database, detection thresholds, and security."""
@@ -53,20 +100,48 @@ class Settings:
     preprocessing_dir: Path = BASE_DIR / "models" / "preprocessing"
     exports_dir: Path = BASE_DIR / "exports"
 
-    app_name: str = _cfg("APP_NAME", "IoT Sentinel AI")
-    app_env: str = _cfg("APP_ENV", "development")
-    database_url: str = _cfg(
-        "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'data' / 'iot_sentinel.db').as_posix()}"
+    app_name: str = field(default_factory=lambda: _cfg("APP_NAME", "IoT Sentinel AI"))
+    app_env: str = field(default_factory=_resolve_runtime_env)
+    database_url: str = field(
+        default_factory=lambda: _cfg(
+            "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'data' / 'iot_sentinel.db').as_posix()}"
+        )
     )
-    secret_key: str = _cfg("SECRET_KEY", "dev-only-secret-change-in-prod")
-    admin_username: str = _cfg("ADMIN_USERNAME", "admin")
-    admin_default_password: str = _cfg("ADMIN_DEFAULT_PASSWORD", "Sentinel@2026!")
-    log_level: str = _cfg("LOG_LEVEL", "INFO")
-    is_cloud_hosted: bool = _detect_cloud_hosted()
+    secret_key: str = field(default_factory=_resolve_secret_key)
+    admin_username: str = field(default_factory=lambda: _cfg("ADMIN_USERNAME", "admin").strip() or "admin")
+    admin_default_password: str = field(default_factory=_resolve_admin_password)
+    log_level: str = field(default_factory=lambda: _cfg("LOG_LEVEL", "INFO"))
+    is_cloud_hosted: bool = field(default_factory=_detect_cloud_hosted)
+
+    def __post_init__(self) -> None:
+        self.validate_security_config()
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() in {"production", "prod"}
 
     @property
     def is_ephemeral_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    def validate_security_config(self) -> None:
+        """Reject missing or known development secrets whenever APP_ENV is production."""
+        if not self.is_production:
+            return
+        if not self.secret_key or self.secret_key in KNOWN_INSECURE_DEFAULTS or len(self.secret_key) < 16:
+            raise ProductionConfigurationError(
+                "Production startup aborted: SECRET_KEY must be explicitly configured with a "
+                "strong random secret (at least 16 characters) and cannot use a development/placeholder default."
+            )
+        if (
+            not self.admin_default_password
+            or self.admin_default_password in KNOWN_INSECURE_DEFAULTS
+            or len(self.admin_default_password) < 12
+        ):
+            raise ProductionConfigurationError(
+                "Production startup aborted: ADMIN_DEFAULT_PASSWORD must be explicitly configured "
+                "(at least 12 characters) and cannot use a known development/placeholder default."
+            )
 
     classifier_confidence_threshold: float = float(
         _cfg("CLASSIFIER_CONFIDENCE_THRESHOLD", "0.60")

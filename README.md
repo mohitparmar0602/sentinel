@@ -85,9 +85,7 @@ This downloads a multi-session CICIoT2023 CSV subset into `data/raw/ciciot2023/`
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Default development login (configurable via `.env`):
-- **Username:** `admin`
-- **Password:** `Sentinel@2026!` (or `ADMIN_DEFAULT_PASSWORD` from `.env`)
+Default development login must be configured in your local `.env` (copy `.env.example` to `.env` and set `ADMIN_USERNAME`, `ADMIN_DEFAULT_PASSWORD`, and `SECRET_KEY`; local development also falls back to an isolated dev-only credential in memory if `.env` is omitted, while `APP_ENV=production` strictly rejects missing or known development secrets).
 
 ## Monitoring Modes
 

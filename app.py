@@ -54,14 +54,16 @@ def _render_login_screen() -> None:
             unsafe_allow_html=True,
         )
         with st.form("admin_login_form"):
-            username = st.text_input("Administrator Username", value=settings.admin_username)
+            username = st.text_input(
+                "Administrator Username",
+                value="" if settings.is_production else settings.admin_username,
+            )
             password = st.text_input("Password", type="password", value="")
             submitted = st.form_submit_button("Sign In to SOC Console", type="primary", use_container_width=True)
 
-        if settings.app_env == "development":
+        if not settings.is_production:
             st.caption(
-                f"Development credentials configured in `.env` / defaults: "
-                f"`{settings.admin_username}` / `{settings.admin_default_password}`"
+                "Local development mode active. Use the administrator credentials configured in your local `.env`."
             )
 
         if submitted:
