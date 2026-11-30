@@ -201,6 +201,7 @@ def record_traffic_flow(
     anomaly_score: float,
     is_malicious: bool,
     detection_status: str = "Normal Traffic",
+    attack_probability: float = 0.0,
 ) -> TrafficFlow:
     """Persist an analysed traffic flow record."""
     flow = TrafficFlow(
@@ -220,6 +221,7 @@ def record_traffic_flow(
         predicted_category=predicted_category,
         detection_status=detection_status,
         confidence=float(confidence),
+        attack_probability=float(attack_probability),
         anomaly_score=float(anomaly_score),
         is_malicious=bool(is_malicious),
     )
@@ -249,6 +251,7 @@ def create_alert(
     source_mode: str = "simulation",
     raw_label: Optional[str] = None,
     detection_status: str = "Classified Attack",
+    attack_probability: float = 0.0,
 ) -> Alert:
     """Persist a new explainable alert."""
     alert = Alert(
@@ -264,6 +267,7 @@ def create_alert(
         detection_status=detection_status,
         raw_label=raw_label,
         model_confidence=float(model_confidence),
+        attack_probability=float(attack_probability),
         anomaly_score=float(anomaly_score),
         hybrid_score=float(hybrid_score),
         severity=severity,
@@ -404,7 +408,7 @@ def list_model_versions(session: Session) -> List[ModelVersion]:
 
 
 def get_dashboard_summary(session: Session) -> Dict[str, Any]:
-    """Aggregate KPI counts for the Overview dashboard."""
+    """Aggregate exact KPI counts across full database tables (never capped by UI limits)."""
     total_devices = session.scalar(select(func.count(Device.id))) or 0
     total_flows = session.scalar(select(func.count(TrafficFlow.id))) or 0
     total_alerts = session.scalar(select(func.count(Alert.id))) or 0
@@ -423,42 +427,79 @@ def get_dashboard_summary(session: Session) -> Dict[str, Any]:
         )
         or 0
     )
-    false_positives = (
-        session.scalar(
-            select(func.count(Alert.id)).where(Alert.status == "False Positive")
+
+    flow_status_rows = session.execute(
+        select(TrafficFlow.detection_status, func.count(TrafficFlow.id)).group_by(
+            TrafficFlow.detection_status
         )
-        or 0
+    ).all()
+    flow_status_counts = {str(k): int(v) for k, v in flow_status_rows if k}
+    benign_flows = flow_status_counts.get("Normal Traffic", 0)
+    uncertain_flows = flow_status_counts.get("Uncertain Prediction", 0)
+
+    alert_det_rows = session.execute(
+        select(Alert.detection_status, func.count(Alert.id)).group_by(Alert.detection_status)
+    ).all()
+    alert_det_counts = {str(k): int(v) for k, v in alert_det_rows if k}
+    classified_alerts = alert_det_counts.get("Classified Attack", 0)
+    unclassified_anomalies = alert_det_counts.get(
+        "Unclassified Anomaly — Requires Investigation", 0
     )
-    classified_alerts = (
-        session.scalar(
-            select(func.count(Alert.id)).where(Alert.detection_status == "Classified Attack")
+
+    inv_status_rows = session.execute(
+        select(Alert.status, func.count(Alert.id)).group_by(Alert.status)
+    ).all()
+    status_counts = {str(k): int(v) for k, v in inv_status_rows if k}
+
+    sev_rows = session.execute(
+        select(Alert.severity, func.count(Alert.id)).group_by(Alert.severity)
+    ).all()
+    severity_counts = {str(k): int(v) for k, v in sev_rows if k}
+
+    cat_rows = session.execute(
+        select(Alert.predicted_category, func.count(Alert.id)).group_by(
+            Alert.predicted_category
         )
-        or 0
-    )
-    unclassified_anomalies = (
-        session.scalar(
-            select(func.count(Alert.id)).where(
-                Alert.detection_status == "Unclassified Anomaly — Requires Investigation"
-            )
+    ).all()
+    category_counts = {str(k): int(v) for k, v in cat_rows if k}
+
+    role_rows = session.execute(
+        select(Device.device_category, func.count(Device.id)).group_by(
+            Device.device_category
         )
-        or 0
+    ).all()
+    device_role_counts = {str(k): int(v) for k, v in role_rows if k}
+    local_iot_devices = device_role_counts.get("Local IoT Devices", 0)
+    local_gateways = device_role_counts.get("Local Gateways", 0)
+    external_peers = (
+        int(total_devices) - local_iot_devices - local_gateways
     )
-    uncertain_flows = (
-        session.scalar(
-            select(func.count(TrafficFlow.id)).where(
-                TrafficFlow.detection_status == "Uncertain Prediction"
-            )
+
+    mode_rows = session.execute(
+        select(TrafficFlow.source_mode, func.count(TrafficFlow.id)).group_by(
+            TrafficFlow.source_mode
         )
-        or 0
-    )
+    ).all()
+    source_modes = {str(k): int(v) for k, v in mode_rows if k}
+
     return {
         "total_devices": int(total_devices),
+        "local_iot_devices": int(local_iot_devices),
+        "local_gateways": int(local_gateways),
+        "external_peers": max(int(external_peers), 0),
+        "device_role_counts": device_role_counts,
         "total_flows": int(total_flows),
+        "benign_flows": int(benign_flows),
         "total_alerts": int(total_alerts),
         "classified_alerts": int(classified_alerts),
         "unclassified_anomalies": int(unclassified_anomalies),
         "uncertain_flows": int(uncertain_flows),
+        "flow_status_counts": flow_status_counts,
+        "status_counts": status_counts,
+        "severity_counts": severity_counts,
+        "category_counts": category_counts,
+        "source_modes": source_modes,
         "critical_high_alerts": int(critical_high_alerts),
         "quarantined_devices": int(quarantined_devices),
-        "false_positives": int(false_positives),
+        "false_positives": int(status_counts.get("False Positive", 0)),
     }

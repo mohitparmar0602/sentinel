@@ -66,7 +66,8 @@ def render_investigations_page() -> None:
                 (<span class="mono">{alert.source_ip}:{alert.source_port}</span>)<br/>
                 <strong>Destination:</strong> <span class="mono">{alert.destination_ip}:{alert.destination_port}</span> ({alert.protocol})<br/>
                 <strong>Timestamp:</strong> {alert.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') if alert.timestamp else ''}<br/>
-                <strong>Classifier Probability:</strong> {alert.model_confidence:.1%} &nbsp;|&nbsp;
+                <strong>Combined Attack Probability:</strong> {float(getattr(alert, 'attack_probability', 0.0)):.1%} &nbsp;|&nbsp;
+                <strong>Predicted-Class Confidence:</strong> {alert.model_confidence:.1%}<br/>
                 <strong>Anomaly Score:</strong> {alert.anomaly_score:.3f} &nbsp;|&nbsp;
                 <strong>Hybrid Score:</strong> {alert.hybrid_score:.3f}<br/>
                 <strong>Model Version:</strong> <span class="mono">{alert.model_version}</span> &nbsp;|&nbsp;

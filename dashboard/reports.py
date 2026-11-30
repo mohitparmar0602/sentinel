@@ -124,7 +124,10 @@ def render_reports_page() -> None:
     with exp_c2:
         if st.button("Generate Executive PDF Report", type="primary", use_container_width=True):
             with get_db_session(settings.database_url) as session:
-                pdf_path = export_security_pdf(session)
+                pdf_path = export_security_pdf(
+                    session,
+                    monitoring_mode=st.session_state.get("monitoring_mode"),
+                )
                 log_audit_event(
                     session,
                     actor=st.session_state.get("admin_username", "admin"),

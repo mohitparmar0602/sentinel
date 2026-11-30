@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 from typing import Any, Dict, List, Optional, Tuple
 
 import networkx as nx
@@ -12,13 +14,25 @@ from src.database.models import Device, TrafficFlow
 from src.database.repository import list_devices, update_device_containment
 from src.security.audit_logger import log_audit_event
 
+PUBLIC_DNS_IPS = {
+    "8.8.8.8": "Google DNS",
+    "8.8.4.4": "Google DNS",
+    "1.1.1.1": "Cloudflare DNS",
+    "1.0.0.1": "Cloudflare DNS",
+    "9.9.9.9": "Quad9 DNS",
+    "208.67.222.222": "OpenDNS",
+    "208.67.220.220": "OpenDNS",
+}
+
+SERVER_PORTS = {20, 21, 22, 25, 80, 110, 123, 143, 443, 465, 587, 993, 1883, 8080, 8443, 8883}
+
 PORT_TO_SERVICE: Dict[int, Tuple[str, str]] = {
     21: ("FTP", "Network Storage"),
     22: ("SSH", "Managed Gateway"),
     23: ("Telnet", "Legacy IoT Sensor"),
-    53: ("DNS", "IoT Hub / Resolver"),
-    80: ("HTTP", "Smart Web Device"),
-    443: ("HTTPS", "Cloud-Connected IoT"),
+    53: ("DNS", "DNS Service"),
+    80: ("HTTP", "Web Service"),
+    443: ("HTTPS", "Cloud / HTTPS"),
     554: ("RTSP", "IP Camera"),
     1883: ("MQTT", "Telemetry Sensor"),
     8883: ("MQTTS", "Telemetry Sensor"),
@@ -27,12 +41,101 @@ PORT_TO_SERVICE: Dict[int, Tuple[str, str]] = {
 }
 
 
+def classify_ip_asset(ip_str: str, port: int = 0) -> Dict[str, Any]:
+    """Classify an IP address into Local IoT, Local Gateway, External Server, Public DNS, or Unknown Peer."""
+    clean_ip = (ip_str or "").strip()
+    port_num = int(port or 0)
+    service, port_role = PORT_TO_SERVICE.get(port_num, (f"Port-{port_num}" if port_num > 0 else "Flow", "Endpoint"))
+
+    try:
+        addr = ipaddress.ip_address(clean_ip)
+    except ValueError:
+        short_hash = hashlib.sha1(clean_ip.encode("utf-8")).hexdigest()[:4]
+        return {
+            "asset_role": "Unknown Network Peers",
+            "is_local": False,
+            "is_critical_asset": False,
+            "service": service if port_num > 0 else None,
+            "device_name": f"Peer-Unknown-{short_hash}",
+            "location": "Unclassified Segment",
+        }
+
+    ip_slug = clean_ip.replace(".", "-").replace(":", "-")
+    last_octet = clean_ip.split(".")[-1] if "." in clean_ip else ""
+
+    if clean_ip in PUBLIC_DNS_IPS:
+        provider = PUBLIC_DNS_IPS[clean_ip].replace(" ", "")
+        return {
+            "asset_role": "Public DNS Services",
+            "is_local": False,
+            "is_critical_asset": False,
+            "service": "DNS",
+            "device_name": f"DNS-{provider}-{ip_slug}",
+            "location": "External Internet",
+        }
+
+    if addr.is_private or addr.is_link_local or addr.is_loopback:
+        if last_octet in {"1", "254"} and not addr.is_loopback:
+            return {
+                "asset_role": "Local Gateways",
+                "is_local": True,
+                "is_critical_asset": True,
+                "service": service if port_num > 0 else "Routing",
+                "device_name": f"Gateway-{ip_slug}",
+                "location": "Local IoT Gateway",
+            }
+        role_tag = port_role.replace(" ", "").replace("/", "") if port_role != "Endpoint" else "Device"
+        return {
+            "asset_role": "Local IoT Devices",
+            "is_local": True,
+            "is_critical_asset": True,
+            "service": service if port_num > 0 else None,
+            "device_name": f"IoT-{role_tag}-{ip_slug}",
+            "location": "Local IoT Segment",
+        }
+
+    if addr.is_global:
+        if port_num == 53:
+            return {
+                "asset_role": "Public DNS Services",
+                "is_local": False,
+                "is_critical_asset": False,
+                "service": "DNS",
+                "device_name": f"DNS-Resolver-{ip_slug}",
+                "location": "External Internet",
+            }
+        if port_num in SERVER_PORTS:
+            return {
+                "asset_role": "External Servers",
+                "is_local": False,
+                "is_critical_asset": False,
+                "service": service if port_num > 0 else None,
+                "device_name": f"ExtSrv-{ip_slug}",
+                "location": "External Internet",
+            }
+        return {
+            "asset_role": "Unknown Network Peers",
+            "is_local": False,
+            "is_critical_asset": False,
+            "service": service if port_num > 0 else None,
+            "device_name": f"Peer-{ip_slug}",
+            "location": "External / Unverified",
+        }
+
+    return {
+        "asset_role": "Unknown Network Peers",
+        "is_local": False,
+        "is_critical_asset": False,
+        "service": service if port_num > 0 else None,
+        "device_name": f"Peer-{ip_slug}",
+        "location": "Special / Multicast",
+    }
+
+
 def infer_device_metadata(dst_port: int, src_ip: str) -> Tuple[str, Optional[str], str]:
-    """Infer plausible IoT device category, observed service, and readable name from flow traits."""
-    service, category = PORT_TO_SERVICE.get(int(dst_port), (f"Port-{dst_port}", "IoT Endpoint"))
-    last_octet = src_ip.split(".")[-1] if "." in src_ip else src_ip[-4:]
-    prefix = category.split()[0]
-    return category, service if dst_port > 0 else None, f"IoT-{prefix}-{last_octet}"
+    """Return (asset_category, observed_service, unique_device_name) using IP scope and port context."""
+    info = classify_ip_asset(src_ip, dst_port)
+    return info["asset_role"], info["service"], info["device_name"]
 
 
 def request_device_containment(
@@ -72,15 +175,18 @@ def build_network_topology(session: Session, max_edges: int = 80) -> nx.Graph:
         alerts=0,
     )
 
+    local_roles = {"Local IoT Devices", "Local Gateways"}
     for dev in devices[:40]:
+        is_local = dev.device_category in local_roles
         graph.add_node(
             dev.ip_address,
-            node_type="device",
+            node_type="device" if is_local else "external",
             risk_state=dev.risk_state,
             label=f"{dev.device_name}\n({dev.ip_address})",
             alerts=dev.alert_count,
         )
-        graph.add_edge("IoT-Gateway", dev.ip_address, protocol="LAN", malicious=False)
+        if is_local:
+            graph.add_edge("IoT-Gateway", dev.ip_address, protocol="LAN", malicious=False)
 
     flows = list(
         session.scalars(
@@ -90,19 +196,21 @@ def build_network_topology(session: Session, max_edges: int = 80) -> nx.Graph:
     for flow in flows:
         if flow.source_ip not in graph:
             dev = device_by_ip.get(flow.source_ip)
+            is_local = dev.device_category in local_roles if dev else classify_ip_asset(flow.source_ip)["is_local"]
             graph.add_node(
                 flow.source_ip,
-                node_type="device" if dev else "peer",
+                node_type="device" if is_local else "external",
                 risk_state=dev.risk_state if dev else ("High Risk" if flow.is_malicious else "Normal"),
                 label=dev.device_name if dev else flow.source_ip,
                 alerts=dev.alert_count if dev else (1 if flow.is_malicious else 0),
             )
         if flow.destination_ip not in graph:
+            dst_info = classify_ip_asset(flow.destination_ip, flow.destination_port)
             graph.add_node(
                 flow.destination_ip,
-                node_type="external",
+                node_type="device" if dst_info["is_local"] else "external",
                 risk_state="Warning" if flow.is_malicious else "Normal",
-                label=flow.destination_ip,
+                label=f"{dst_info['device_name']}\n({flow.destination_ip})",
                 alerts=0,
             )
         graph.add_edge(

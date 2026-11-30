@@ -124,10 +124,11 @@ def main() -> None:
 
         st.divider()
         settings = get_settings()
-        storage_lbl = "Demo SQLite (Ephemeral)" if settings.is_ephemeral_sqlite else "External Persistent DB"
-        st.caption(f"Operator: **{st.session_state.get('admin_username', 'admin')}**")
-        st.caption(f"Mode: **{st.session_state.get('monitoring_mode', 'Idle')}**")
-        st.caption(f"Storage: **{storage_lbl}**")
+        storage_lbl = "Demo SQLite" if settings.is_ephemeral_sqlite else "External DB"
+        st.caption(
+            f"**{st.session_state.get('admin_username', 'admin')}** · "
+            f"{st.session_state.get('monitoring_mode', 'Idle')} · {storage_lbl}"
+        )
         if st.button("Sign Out", use_container_width=True):
             st.session_state["authenticated"] = False
             st.rerun()

@@ -62,18 +62,16 @@ def render_threat_detection_page() -> None:
     rows = [
         {
             "Alert ID": a.alert_uid,
-            "Timestamp": a.timestamp.strftime("%Y-%m-%d %H:%M:%S") if a.timestamp else "",
-            "Device": device_map.get(a.device_id, a.source_ip),
-            "Source -> Dest": f"{a.source_ip}:{a.source_port} -> {a.destination_ip}:{a.destination_port}",
-            "Protocol": a.protocol,
-            "Detection Type": a.detection_status,
-            "Attack Category": a.predicted_category,
-            "Confidence": f"{a.model_confidence:.1%}",
-            "Anomaly Score": round(a.anomaly_score, 3),
-            "Hybrid Score": round(a.hybrid_score, 3),
+            "Source IP": a.source_ip,
+            "Category": a.predicted_category,
+            "Type": "Unclassified Anom." if "Unclassified" in (a.detection_status or "") else "Classified",
+            "Atk Prob.": f"{float(getattr(a, 'attack_probability', 0.0)):.0%}",
+            "Cls Conf.": f"{a.model_confidence:.0%}",
+            "Anomaly": round(a.anomaly_score, 2),
             "Severity": a.severity,
             "Status": a.status,
-            "Evidence Summary": a.evidence_summary,
+            "Asset": device_map.get(a.device_id, a.source_ip),
+            "Evidence": a.evidence_summary,
         }
         for a in alerts
     ]

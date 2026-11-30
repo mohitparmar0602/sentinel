@@ -242,7 +242,8 @@ def render_network_monitor_page() -> None:
             "Direction": f.direction,
             "Detection Status": f.detection_status,
             "Prediction": f.predicted_category,
-            "Confidence": f"{f.confidence:.1%}",
+            "Attack Prob.": f"{float(getattr(f, 'attack_probability', 0.0)):.1%}",
+            "Class Conf.": f"{f.confidence:.1%}",
             "Anomaly": round(f.anomaly_score, 3),
         }
         for f in recent_flows

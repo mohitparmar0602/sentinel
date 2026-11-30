@@ -52,7 +52,9 @@ def _ensure_sqlite_migrations(engine: Engine) -> None:
     with engine.begin() as conn:
         for tbl, col, ddl in (
             ("traffic_flows", "detection_status", "VARCHAR(64) NOT NULL DEFAULT 'Normal Traffic'"),
+            ("traffic_flows", "attack_probability", "FLOAT NOT NULL DEFAULT 0.0"),
             ("alerts", "detection_status", "VARCHAR(64) NOT NULL DEFAULT 'Classified Attack'"),
+            ("alerts", "attack_probability", "FLOAT NOT NULL DEFAULT 0.0"),
         ):
             cols = {
                 row[1]

@@ -85,6 +85,7 @@ class TrafficFlow(Base):
     predicted_category: Mapped[str] = mapped_column(String(32), default="Benign", index=True)
     detection_status: Mapped[str] = mapped_column(String(64), default="Normal Traffic", index=True)
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    attack_probability: Mapped[float] = mapped_column(Float, default=0.0)
     anomaly_score: Mapped[float] = mapped_column(Float, default=0.0)
     is_malicious: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 
@@ -116,6 +117,7 @@ class Alert(Base):
     )
     raw_label: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     model_confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    attack_probability: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     anomaly_score: Mapped[float] = mapped_column(Float, nullable=False)
     hybrid_score: Mapped[float] = mapped_column(Float, nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, index=True)

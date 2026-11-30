@@ -40,7 +40,9 @@ def render_overview_page() -> None:
 
     c1, c2, c3, c4, c5 = st.columns(5)
     with c1:
-        render_kpi_card("Devices", summary["total_devices"], "Active inventory", "cyan")
+        local_n = summary.get("local_iot_devices", 0) + summary.get("local_gateways", 0)
+        ext_n = summary.get("external_peers", 0)
+        render_kpi_card("Local IoT / Gateways", local_n, f"External peers: {ext_n}", "cyan")
     with c2:
         render_kpi_card("Traffic Flows", f"{summary['total_flows']:,}", f"Uncertain: {summary.get('uncertain_flows', 0)}", "blue")
     with c3:
@@ -127,10 +129,11 @@ def render_overview_page() -> None:
                     "Classified Attack": "#EF4444",
                 },
             )
+            fig_tl.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.20, title_text=""))
             st.plotly_chart(style_plotly_fig(fig_tl, height=320), use_container_width=True)
 
     with col_right:
-        st.subheader("Attack Category Distribution")
+        st.subheader("Attack Categories")
         if alerts:
             cat_df = pd.DataFrame(
                 [{"Category": a.predicted_category} for a in alerts]
@@ -145,7 +148,8 @@ def render_overview_page() -> None:
                 color="Category",
                 color_discrete_map=CATEGORY_COLORS,
             )
-            fig_pie.update_traces(textposition="inside", textinfo="percent+label")
+            fig_pie.update_traces(textposition="inside", textinfo="percent")
+            fig_pie.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.12))
             st.plotly_chart(style_plotly_fig(fig_pie, height=320), use_container_width=True)
         else:
             st.success("All analysed flows are currently Benign.")
@@ -158,11 +162,9 @@ def render_overview_page() -> None:
             recent_rows = [
                 {
                     "Alert ID": a.alert_uid,
-                    "Time": a.timestamp.strftime("%H:%M:%S") if a.timestamp else "",
-                    "Source IP": a.source_ip,
                     "Category": a.predicted_category,
-                    "Detection Type": a.detection_status,
-                    "Conf.": f"{a.model_confidence:.0%}",
+                    "Atk Prob.": f"{float(getattr(a, 'attack_probability', 0.0)):.0%}",
+                    "Cls Conf.": f"{a.model_confidence:.0%}",
                     "Anomaly": f"{a.anomaly_score:.2f}",
                     "Severity": a.severity,
                     "Status": a.status,
@@ -174,15 +176,15 @@ def render_overview_page() -> None:
             st.caption("No alerts generated yet.")
 
     with col_devices:
-        st.subheader("Most Suspicious Devices")
+        st.subheader("Most Suspicious Assets")
         suspicious = [d for d in devices if d.alert_count > 0 or d.risk_state != "Normal"]
         if suspicious:
             dev_rows = [
                 {
-                    "Device": d.device_name,
-                    "IP Address": d.ip_address,
+                    "Asset": d.device_name,
+                    "IP": d.ip_address,
                     "Alerts": d.alert_count,
-                    "Risk State": d.risk_state,
+                    "Risk": d.risk_state,
                 }
                 for d in suspicious[:10]
             ]

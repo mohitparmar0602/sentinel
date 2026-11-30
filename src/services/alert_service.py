@@ -19,7 +19,7 @@ from src.database.repository import (
 )
 from src.detection.hybrid_engine import DetectionResult, HybridDetectionEngine
 from src.security.audit_logger import log_audit_event
-from src.services.device_service import infer_device_metadata
+from src.services.device_service import classify_ip_asset
 
 logger = get_logger(__name__)
 
@@ -93,14 +93,15 @@ def process_flow_batch(
         )
         direction = infer_direction(src_ip, dst_ip)
 
-        dev_cat, service, dev_name = infer_device_metadata(dst_port, src_ip)
+        asset_info = classify_ip_asset(src_ip, dst_port)
         device = upsert_device(
             session=session,
             ip_address=src_ip,
-            device_name=dev_name,
-            device_category=dev_cat,
+            device_name=asset_info["device_name"],
+            device_category=asset_info["asset_role"],
             protocol=proto,
-            observed_service=service,
+            observed_service=asset_info["service"],
+            location=asset_info["location"],
             is_attack=det.is_malicious,
             severity=det.severity,
         )
@@ -129,6 +130,7 @@ def process_flow_batch(
             predicted_category=det.predicted_category,
             detection_status=det.detection_status,
             confidence=det.confidence,
+            attack_probability=det.attack_probability,
             anomaly_score=det.anomaly_score,
             is_malicious=det.is_malicious,
         )
@@ -155,6 +157,7 @@ def process_flow_batch(
                 predicted_category=det.predicted_category,
                 detection_status=det.detection_status,
                 model_confidence=det.confidence,
+                attack_probability=det.attack_probability,
                 anomaly_score=det.anomaly_score,
                 hybrid_score=det.hybrid_score,
                 severity=det.severity,

@@ -18,6 +18,7 @@ from src.detection.anomaly_detector import AnomalyDetector
 from src.detection.classifier import SupervisedClassifier
 from src.detection.explainer import FlowExplainer, build_human_evidence
 from src.detection.rules_engine import evaluate_traffic_rules
+from src.services.device_service import classify_ip_asset
 
 
 @dataclass
@@ -41,6 +42,7 @@ class DetectionResult:
     rule_hits: List[str]
     model_version: str
     inference_ms: float
+    attack_probability: float = 0.0
 
 
 class HybridDetectionEngine:
@@ -128,19 +130,48 @@ class HybridDetectionEngine:
         category: str,
         detection_status: str,
         hybrid_score: float,
+        model_prob: float = 0.0,
+        anom_score: float = 0.0,
+        has_rule_hits: bool = False,
+        is_local_asset: bool = True,
     ) -> str:
+        """Compute severity from classification prior, class confidence, anomaly score, rules, and asset scope."""
         if detection_status == "Normal Traffic":
             return "Info"
         if detection_status == "Unclassified Anomaly — Requires Investigation":
-            return "High" if hybrid_score >= 0.65 else "Medium"
+            if anom_score >= 0.90 and is_local_asset:
+                return "High"
+            return "Medium" if anom_score >= 0.75 else "Low"
         if detection_status == "Uncertain Prediction":
-            return "Medium" if hybrid_score >= 0.45 else "Low"
-        base = CATEGORY_BASE_SEVERITY.get(category, "Medium")
-        if hybrid_score >= self.critical_threshold or base == "Critical":
-            return "Critical" if hybrid_score >= 0.72 else "High"
-        if hybrid_score >= 0.60:
+            return "Medium" if hybrid_score >= 0.55 else "Low"
+
+        base_boost = {
+            "DDoS": 0.08,
+            "Mirai": 0.08,
+            "DoS": 0.06,
+            "Web-based": 0.04,
+            "Brute Force": 0.04,
+            "Spoofing": 0.04,
+            "Reconnaissance": -0.04,
+        }.get(category, 0.0)
+
+        # Blend hybrid attack probability, single-class certainty, anomaly deviation, and local asset importance
+        severity_index = (
+            0.40 * hybrid_score
+            + 0.30 * model_prob
+            + 0.25 * anom_score
+            + (0.10 if has_rule_hits else 0.0)
+            + (0.05 if is_local_asset else -0.08)
+            + base_boost
+        )
+
+        # Critical requires both high composite evidence and corroborating anomaly/confidence/rules
+        corroborated = anom_score >= 0.75 or model_prob >= 0.55 or has_rule_hits
+        if severity_index >= 0.78 and corroborated and (is_local_asset or anom_score >= 0.85):
+            return "Critical"
+        if severity_index >= 0.62:
             return "High"
-        if hybrid_score >= 0.40:
+        if severity_index >= 0.42:
             return "Medium"
         return "Low"
 
@@ -222,7 +253,19 @@ class HybridDetectionEngine:
                     detection_status = "Uncertain Prediction"
                     is_malicious = False
 
-            risk_level = self._compute_risk_level(final_cat, detection_status, hybrid_score)
+            src_ip = str(raw_row.get("Src IP", raw_row.get("source_ip", "")))
+            dst_port = int(float(raw_row.get("Dst Port", raw_row.get("destination_port", 0)) or 0))
+            asset_info = classify_ip_asset(src_ip, dst_port)
+
+            risk_level = self._compute_risk_level(
+                final_cat,
+                detection_status,
+                hybrid_score,
+                model_prob=model_prob,
+                anom_score=anom_score,
+                has_rule_hits=bool(rule_eval.rule_hits),
+                is_local_asset=bool(asset_info["is_local"]),
+            )
 
             baseline_deviations = (
                 self.anomaly_detector.explain_baseline_deviations(merged_flow)
@@ -246,6 +289,7 @@ class HybridDetectionEngine:
                 rule_notes=rule_eval.evidence_notes,
                 shap_items=shap_items,
                 baseline_deviations=baseline_deviations,
+                attack_probability=attack_prob,
             )
 
             results.append(
@@ -253,6 +297,7 @@ class HybridDetectionEngine:
                     predicted_category=final_cat,
                     model_probability=round(model_prob, 4),
                     confidence=round(model_prob, 4),
+                    attack_probability=round(attack_prob, 4),
                     anomaly_score=round(anom_score, 4),
                     anomaly_status=anomaly_status,
                     detection_status=detection_status,

@@ -111,15 +111,16 @@ def render_devices_page() -> None:
         graph = build_network_topology(session)
 
     total = len(devices)
+    local_count = sum(1 for d in devices if d.device_category in {"Local IoT Devices", "Local Gateways"})
+    ext_count = total - local_count
     high_risk = sum(1 for d in devices if d.risk_state in {"High Risk", "Warning"})
     quarantined = sum(1 for d in devices if d.is_quarantined)
-    healthy = total - high_risk - quarantined
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        render_kpi_card("Total Devices", total, "Discovered endpoints", "cyan")
+        render_kpi_card("Local IoT / Gateways", local_count, f"External / DNS peers: {ext_count}", "cyan")
     with c2:
-        render_kpi_card("Normal Posture", max(healthy, 0), "No active risk", "green")
+        render_kpi_card("Total Unique Assets", total, "Private + Public endpoints", "green")
     with c3:
         render_kpi_card("At Risk / Warning", high_risk, "Suspicious activity", "red" if high_risk else "green")
     with c4:
@@ -131,14 +132,14 @@ def render_devices_page() -> None:
 
     st.plotly_chart(_render_topology_chart(graph), use_container_width=True)
 
-    st.subheader("Registered IoT Devices")
+    st.subheader("Registered Network Assets & Peers")
     table_rows = [
         {
             "ID": d.id,
-            "Device Name": d.device_name,
+            "Unique Asset Name": d.device_name,
             "IP Address": d.ip_address,
-            "MAC": d.mac_address or "N/A (Flow-level)",
-            "Category": d.device_category,
+            "Scope": "Local" if d.device_category in {"Local IoT Devices", "Local Gateways"} else "External",
+            "Asset Role": d.device_category,
             "Protocols": d.protocol,
             "Observed Services": ", ".join(json.loads(d.observed_services or "[]")) or "—",
             "First Seen": d.first_seen.strftime("%Y-%m-%d %H:%M") if d.first_seen else "",

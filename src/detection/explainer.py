@@ -119,6 +119,7 @@ def build_human_evidence(
     rule_notes: List[str],
     shap_items: List[Dict[str, Any]],
     baseline_deviations: List[str] | None = None,
+    attack_probability: float | None = None,
 ) -> str:
     """Create a plain-English security explanation that treats model output as probabilistic evidence."""
     top_feats = ", ".join(
@@ -126,28 +127,35 @@ def build_human_evidence(
         for item in shap_items[:3]
     )
     parts: List[str] = []
+    atk_note = (
+        f"combined attack probability {attack_probability * 100:.1f}%, "
+        if attack_probability is not None
+        else ""
+    )
 
     if detection_status == "Unclassified Anomaly — Requires Investigation":
         parts.append(
-            f"Supervised classifier leaned Benign ({confidence * 100:.1f}% probability), "
-            f"but Isolation Forest flagged {anomaly_status.lower()} deviation from the normal Benign profile "
-            f"(anomaly score {anomaly_score:.2f}). Not forced into an attack category without supporting classification evidence."
+            f"Supervised classifier leaned Benign ({confidence * 100:.1f}% class probability; "
+            f"{atk_note}anomaly score {anomaly_score:.2f}), "
+            f"while Isolation Forest flagged {anomaly_status.lower()} deviation from the normal Benign profile. "
+            "Not forced into an attack category without supporting classification evidence."
         )
     elif detection_status == "Uncertain Prediction":
         parts.append(
-            f"Weak, low-confidence indication leaning toward {predicted_category} "
-            f"({confidence * 100:.1f}% probability, anomaly score {anomaly_score:.2f}); "
+            f"Weak indication leaning toward {predicted_category} ({atk_note}"
+            f"predicted-class confidence {confidence * 100:.1f}%, anomaly score {anomaly_score:.2f}); "
             "held below alert escalation threshold to limit false positives."
         )
     elif predicted_category == "Benign":
         parts.append(
-            f"Traffic aligns with Benign baseline ({confidence * 100:.1f}% probability, "
+            f"Traffic aligns with Benign baseline ({confidence * 100:.1f}% Benign probability, "
             f"anomaly score {anomaly_score:.2f}, status: {anomaly_status})."
         )
     else:
         parts.append(
-            f"Confirmed AI classification: {predicted_category} ({confidence * 100:.1f}% class probability; "
-            "statistical estimate requiring analyst context)."
+            f"Classified Attack ({predicted_category}): {atk_note}"
+            f"predicted-class confidence {confidence * 100:.1f}% "
+            "(probabilistic estimate; requires analyst verification before confirming incident)."
         )
 
     if baseline_deviations:
