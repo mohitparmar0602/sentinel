@@ -41,32 +41,70 @@ PORT_TO_SERVICE: Dict[int, Tuple[str, str]] = {
 }
 
 
-def classify_ip_asset(ip_str: str, port: int = 0) -> Dict[str, Any]:
-    """Classify an IP address into Local IoT, Local Gateway, External Server, Public DNS, or Unknown Peer."""
+LOCAL_ASSET_ROLES = {
+    "Local Endpoint",
+    "Local Endpoints",
+    "Registered IoT Device",
+    "Registered IoT Devices",
+    "Registered Gateway",
+    "Registered Gateways",
+    "Local IoT Devices",
+    "Local Gateways",
+}
+
+
+def classify_ip_asset(
+    ip_str: str,
+    port: int = 0,
+    asset_metadata: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Classify an IP address honestly without assuming every private IP is a verified IoT device."""
     clean_ip = (ip_str or "").strip()
     port_num = int(port or 0)
-    service, port_role = PORT_TO_SERVICE.get(port_num, (f"Port-{port_num}" if port_num > 0 else "Flow", "Endpoint"))
+    service, _ = PORT_TO_SERVICE.get(port_num, (f"Port-{port_num}" if port_num > 0 else "Flow", "Endpoint"))
+
+    meta = asset_metadata or {}
+    reg_role = str(meta.get("registered_role") or meta.get("verified_device_role") or "").strip()
+    reg_name = str(meta.get("registered_device_name") or meta.get("verified_device_name") or "").strip()
 
     try:
         addr = ipaddress.ip_address(clean_ip)
     except ValueError:
         short_hash = hashlib.sha1(clean_ip.encode("utf-8")).hexdigest()[:4]
         return {
-            "asset_role": "Unknown Network Peers",
+            "asset_role": "Unknown Endpoint",
             "is_local": False,
             "is_critical_asset": False,
             "service": service if port_num > 0 else None,
-            "device_name": f"Peer-Unknown-{short_hash}",
+            "device_name": f"Unknown-EP-{short_hash}",
             "location": "Unclassified Segment",
         }
 
     ip_slug = clean_ip.replace(".", "-").replace(":", "-")
-    last_octet = clean_ip.split(".")[-1] if "." in clean_ip else ""
+
+    if reg_role in {"Registered IoT Device", "IoT Device"}:
+        return {
+            "asset_role": "Registered IoT Device",
+            "is_local": True,
+            "is_critical_asset": True,
+            "service": service if port_num > 0 else None,
+            "device_name": reg_name or f"IoT-Reg-{ip_slug}",
+            "location": str(meta.get("location") or "Verified IoT Inventory"),
+        }
+    if reg_role in {"Registered Gateway", "Gateway"}:
+        return {
+            "asset_role": "Registered Gateway",
+            "is_local": True,
+            "is_critical_asset": True,
+            "service": service if port_num > 0 else "Routing",
+            "device_name": reg_name or f"GW-Reg-{ip_slug}",
+            "location": str(meta.get("location") or "Verified Gateway Inventory"),
+        }
 
     if clean_ip in PUBLIC_DNS_IPS:
         provider = PUBLIC_DNS_IPS[clean_ip].replace(" ", "")
         return {
-            "asset_role": "Public DNS Services",
+            "asset_role": "Public DNS",
             "is_local": False,
             "is_critical_asset": False,
             "service": "DNS",
@@ -75,59 +113,40 @@ def classify_ip_asset(ip_str: str, port: int = 0) -> Dict[str, Any]:
         }
 
     if addr.is_private or addr.is_link_local or addr.is_loopback:
-        if last_octet in {"1", "254"} and not addr.is_loopback:
-            return {
-                "asset_role": "Local Gateways",
-                "is_local": True,
-                "is_critical_asset": True,
-                "service": service if port_num > 0 else "Routing",
-                "device_name": f"Gateway-{ip_slug}",
-                "location": "Local IoT Gateway",
-            }
-        role_tag = port_role.replace(" ", "").replace("/", "") if port_role != "Endpoint" else "Device"
         return {
-            "asset_role": "Local IoT Devices",
+            "asset_role": "Local Endpoint",
             "is_local": True,
             "is_critical_asset": True,
             "service": service if port_num > 0 else None,
-            "device_name": f"IoT-{role_tag}-{ip_slug}",
-            "location": "Local IoT Segment",
+            "device_name": f"Local-EP-{ip_slug}",
+            "location": "Local Private Subnet (Unverified Role)",
         }
 
     if addr.is_global:
         if port_num == 53:
             return {
-                "asset_role": "Public DNS Services",
+                "asset_role": "Public DNS",
                 "is_local": False,
                 "is_critical_asset": False,
                 "service": "DNS",
                 "device_name": f"DNS-Resolver-{ip_slug}",
                 "location": "External Internet",
             }
-        if port_num in SERVER_PORTS:
-            return {
-                "asset_role": "External Servers",
-                "is_local": False,
-                "is_critical_asset": False,
-                "service": service if port_num > 0 else None,
-                "device_name": f"ExtSrv-{ip_slug}",
-                "location": "External Internet",
-            }
         return {
-            "asset_role": "Unknown Network Peers",
+            "asset_role": "External Peer",
             "is_local": False,
             "is_critical_asset": False,
             "service": service if port_num > 0 else None,
-            "device_name": f"Peer-{ip_slug}",
-            "location": "External / Unverified",
+            "device_name": f"ExtPeer-{ip_slug}",
+            "location": "External Internet",
         }
 
     return {
-        "asset_role": "Unknown Network Peers",
+        "asset_role": "Unknown Endpoint",
         "is_local": False,
         "is_critical_asset": False,
         "service": service if port_num > 0 else None,
-        "device_name": f"Peer-{ip_slug}",
+        "device_name": f"Unknown-EP-{ip_slug}",
         "location": "Special / Multicast",
     }
 
@@ -175,7 +194,7 @@ def build_network_topology(session: Session, max_edges: int = 80) -> nx.Graph:
         alerts=0,
     )
 
-    local_roles = {"Local IoT Devices", "Local Gateways"}
+    local_roles = LOCAL_ASSET_ROLES
     for dev in devices[:40]:
         is_local = dev.device_category in local_roles
         graph.add_node(

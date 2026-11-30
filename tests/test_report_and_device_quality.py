@@ -24,17 +24,29 @@ from src.services.report_service import (
 
 
 def test_public_and_private_ip_asset_classification() -> None:
-    iot = classify_ip_asset("192.168.137.19", port=554)
-    gw = classify_ip_asset("192.168.137.1", port=80)
+    local_ep = classify_ip_asset("192.168.137.19", port=554)
+    local_gw_candidate = classify_ip_asset("192.168.137.1", port=80)
+    reg_iot = classify_ip_asset(
+        "192.168.137.50",
+        port=554,
+        asset_metadata={"registered_role": "Registered IoT Device", "registered_device_name": "Lab-Cam-01"},
+    )
+    reg_gw = classify_ip_asset(
+        "192.168.137.1",
+        port=80,
+        asset_metadata={"registered_role": "Registered Gateway", "registered_device_name": "Core-GW-01"},
+    )
     dns = classify_ip_asset("8.8.8.8", port=53)
     ext = classify_ip_asset("47.90.209.117", port=443)
-    peer = classify_ip_asset("45.33.32.156", port=31337)
+    unknown = classify_ip_asset("not-an-ip", port=31337)
 
-    assert iot["asset_role"] == "Local IoT Devices" and iot["is_local"] is True
-    assert gw["asset_role"] == "Local Gateways" and gw["is_local"] is True
-    assert dns["asset_role"] == "Public DNS Services" and dns["is_local"] is False
-    assert ext["asset_role"] == "External Servers" and ext["is_local"] is False
-    assert peer["asset_role"] == "Unknown Network Peers" and peer["is_local"] is False
+    assert local_ep["asset_role"] == "Local Endpoint" and local_ep["is_local"] is True
+    assert local_gw_candidate["asset_role"] == "Local Endpoint" and local_gw_candidate["is_local"] is True
+    assert reg_iot["asset_role"] == "Registered IoT Device" and reg_iot["device_name"] == "Lab-Cam-01"
+    assert reg_gw["asset_role"] == "Registered Gateway" and reg_gw["device_name"] == "Core-GW-01"
+    assert dns["asset_role"] == "Public DNS" and dns["is_local"] is False
+    assert ext["asset_role"] == "External Peer" and ext["is_local"] is False
+    assert unknown["asset_role"] == "Unknown Endpoint" and unknown["is_local"] is False
 
 
 def test_unique_device_identities_avoid_last_octet_collision() -> None:
@@ -44,8 +56,8 @@ def test_unique_device_identities_avoid_last_octet_collision() -> None:
 
     names = {local_117["device_name"], pub_117["device_name"], other_117["device_name"]}
     assert len(names) == 3
-    assert local_117["asset_role"] == "Local IoT Devices"
-    assert pub_117["asset_role"] == "External Servers"
+    assert local_117["asset_role"] == "Local Endpoint"
+    assert pub_117["asset_role"] == "External Peer"
 
 
 def test_combined_attack_prob_vs_class_confidence_and_nuanced_severity(
@@ -143,8 +155,9 @@ def test_pdf_report_zero_alerts_and_unclassified_anomalies(tmp_path: Path, monke
         assert summary["total_flows"] == 2
         assert summary["benign_flows"] == 1
         assert summary["unclassified_anomalies"] == 1
-        assert summary["local_iot_devices"] == 1
-        assert summary["local_gateways"] == 1
+        assert summary["local_endpoints"] == 2
+        assert summary["registered_iot_devices"] == 0
+        assert summary["registered_gateways"] == 0
         assert summary["status_counts"].get("Investigating") == 1
 
         df_csv = build_alerts_dataframe(session)
@@ -293,3 +306,131 @@ def test_8class_balanced_sample_discovery_and_gate_consistency() -> None:
     for r in results:
         if r.detection_status == "Classified Attack":
             assert r.attack_probability >= 0.85 or r.anomaly_score >= 0.80 or bool(r.rule_hits)
+
+
+def _extract_pdf_text_bytes(pdf_bytes: bytes) -> str:
+    import base64
+    import re
+    import zlib
+
+    chunks: list[str] = []
+    for m in re.finditer(rb"stream[\r\n]+(.*?)[\r\n]*endstream", pdf_bytes, re.S):
+        raw_stream = m.group(1).strip()
+        if raw_stream.endswith(b"~>"):
+            body = raw_stream[:-2]
+            try:
+                chunks.append(zlib.decompress(base64.a85decode(body, adobe=False)).decode("latin1", errors="ignore"))
+                continue
+            except Exception:
+                pass
+        try:
+            chunks.append(zlib.decompress(raw_stream).decode("latin1", errors="ignore"))
+        except Exception:
+            chunks.append(raw_stream.decode("latin1", errors="ignore"))
+    raw_text = "\n".join(chunks)
+    # Collapse ReportLab PDF string operators cleanly so wrapped tokens read continuously
+    tokens = re.findall(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)", raw_text)
+    return " ".join(tokens) if tokens else raw_text
+
+
+def test_timezone_midnight_rollover_and_report_parity(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+    from src.services.report_service import (
+        export_alerts_csv,
+        format_report_timestamps,
+        validate_report_arithmetic,
+    )
+
+    utc_dt = datetime(2026, 11, 30, 23, 38, 32, tzinfo=timezone.utc)
+    conv = format_report_timestamps(utc_dt, timezone_name="Asia/Kolkata")
+    assert conv["utc_human"] == "30 Nov 2026, 23:38:32 UTC"
+    assert conv["local_human"].startswith("01 Dec 2026, 05:08:32 IST")
+    assert "UTC+05:30" in conv["local_human"]
+
+    db_url = f"sqlite:///{(tmp_path / 'audit_report.db').as_posix()}"
+    init_db(db_url)
+    path = Path("data/samples/ciciot2023_test_replay_8class_balanced.csv")
+    batch, total = load_replay_batch(path, offset=0, batch_size=80)
+    engine = HybridDetectionEngine(
+        confidence_threshold=0.60, anomaly_threshold=0.80, critical_threshold=0.80, attack_probability_gate=0.85
+    )
+
+    with get_db_session(db_url) as session:
+        seed_default_settings(session)
+        ingest = process_flow_batch(
+            session,
+            batch,
+            engine,
+            source_mode="simulation",
+            batch_metadata={
+                "dataset": "CICIoT2023",
+                "source_file": path.name,
+                "row_range": f"Rows 1-{len(batch)} (of {total})",
+            },
+        )
+        summary = get_dashboard_summary(session)
+        validate_report_arithmetic(summary)
+        assert summary["total_flows"] == 80
+        assert (
+            summary["registered_iot_devices"]
+            + summary["registered_gateways"]
+            + summary["local_endpoints"]
+            + summary["public_dns_services"]
+            + summary["external_peers"]
+            + summary["unknown_endpoints"]
+        ) == summary["total_devices"]
+
+        csv_path = export_alerts_csv(session, filename="parity_audit.csv", timezone_name="Asia/Kolkata")
+        df_csv = pd.read_csv(csv_path)
+        for col in (
+            "Timestamp (UTC)",
+            "Local Timestamp",
+            "Timezone",
+            "Source IP",
+            "Destination IP",
+            "Engine Detection Status",
+            "Top Predicted Category",
+            "Attack Probability",
+            "Class Confidence",
+            "Anomaly Score",
+            "Analyst Assessment",
+            "Escalation Trigger",
+            "Attack Probability Trigger",
+            "Anomaly Threshold Trigger",
+            "Deterministic Rule Trigger",
+            "Investigation Status",
+        ):
+            assert col in df_csv.columns
+
+        # Alerts escalated under <0.85 gate must report anomaly/rule trigger honestly (not probability trigger)
+        sub_gate = df_csv[df_csv["Attack Probability"] < 0.85]
+        assert not sub_gate.empty
+        assert (sub_gate["Attack Probability Trigger"] == "No (< 0.85)").all()
+        assert sub_gate["Escalation Trigger"].str.contains("Anomaly >= 0.80|Rules:").all()
+
+        # Subtype uncertain qualification must appear cleanly without changing Top Predicted Category
+        uncertain_rows = df_csv[df_csv["Class Confidence"] < 0.60]
+        classified_uncertain = uncertain_rows[uncertain_rows["Engine Detection Status"] == "Classified Attack"]
+        assert not classified_uncertain.empty
+        assert (classified_uncertain["Analyst Assessment"] == "Attack likely — subtype uncertain").all()
+
+        pdf_path = export_security_pdf(
+            session,
+            filename="parity_audit.pdf",
+            timezone_name="Asia/Kolkata",
+            now_utc=utc_dt,
+        )
+        raw_pdf = pdf_path.read_bytes()
+        # Landscape MediaBox exists for Detailed Security Alerts page
+        assert b"792" in raw_pdf and b"612" in raw_pdf
+        pdf_stream_text = _extract_pdf_text_bytes(raw_pdf)
+        assert "01 Dec 2026" in pdf_stream_text
+        assert "05:08:32 IST" in pdf_stream_text
+        assert "ciciot2023_test_replay_8class_balanced.csv" in pdf_stream_text
+        assert ingest.batch_id in pdf_stream_text
+        # Full IPs appear without truncation
+        assert "192.168.137.81" in pdf_stream_text
+        assert "192.168.13..." not in pdf_stream_text
+
+        csv_path.unlink(missing_ok=True)
+        pdf_path.unlink(missing_ok=True)

@@ -469,11 +469,27 @@ def get_dashboard_summary(session: Session) -> Dict[str, Any]:
         )
     ).all()
     device_role_counts = {str(k): int(v) for k, v in role_rows if k}
-    local_iot_devices = device_role_counts.get("Local IoT Devices", 0)
-    local_gateways = device_role_counts.get("Local Gateways", 0)
-    external_peers = (
-        int(total_devices) - local_iot_devices - local_gateways
-    )
+    registered_iot_devices = 0
+    registered_gateways = 0
+    local_endpoints = 0
+    public_dns_services = 0
+    external_peers = 0
+    unknown_endpoints = 0
+    for role, cnt in device_role_counts.items():
+        if role in {"Registered IoT Device", "Registered IoT Devices"}:
+            registered_iot_devices += cnt
+        elif role in {"Registered Gateway", "Registered Gateways", "Local Gateways"}:
+            registered_gateways += cnt
+        elif role in {"Local Endpoint", "Local Endpoints", "Local IoT Devices"}:
+            local_endpoints += cnt
+        elif role in {"Public DNS", "Public DNS Services"}:
+            public_dns_services += cnt
+        elif role in {"External Peer", "External Peers", "External Servers"}:
+            external_peers += cnt
+        elif role in {"Unknown Endpoint", "Unknown Endpoints", "Unknown Network Peers"}:
+            unknown_endpoints += cnt
+        else:
+            registered_iot_devices += cnt
 
     mode_rows = session.execute(
         select(TrafficFlow.source_mode, func.count(TrafficFlow.id)).group_by(
@@ -484,9 +500,15 @@ def get_dashboard_summary(session: Session) -> Dict[str, Any]:
 
     return {
         "total_devices": int(total_devices),
-        "local_iot_devices": int(local_iot_devices),
-        "local_gateways": int(local_gateways),
-        "external_peers": max(int(external_peers), 0),
+        "registered_iot_devices": int(registered_iot_devices),
+        "registered_gateways": int(registered_gateways),
+        "local_endpoints": int(local_endpoints),
+        "public_dns_services": int(public_dns_services),
+        "external_peers": int(external_peers),
+        "unknown_endpoints": int(unknown_endpoints),
+        "local_iot_devices": int(registered_iot_devices),
+        "local_gateways": int(registered_gateways),
+        "external_total_peers": int(public_dns_services + external_peers + unknown_endpoints),
         "device_role_counts": device_role_counts,
         "total_flows": int(total_flows),
         "benign_flows": int(benign_flows),
@@ -505,12 +527,36 @@ def get_dashboard_summary(session: Session) -> Dict[str, Any]:
     }
 
 
+def save_batch_provenance(session: Session, provenance: Dict[str, Any]) -> None:
+    """Persist structured provenance metadata for the most recent ingested telemetry batch."""
+    set_setting(
+        session,
+        key="last_batch_provenance_json",
+        value=json.dumps(provenance),
+        description="Structured metadata for latest ingested flow batch",
+        updated_by=str(provenance.get("actor", "system")),
+    )
+
+
+def get_batch_provenance(session: Session) -> Optional[Dict[str, Any]]:
+    """Retrieve structured provenance metadata for the latest ingested batch, if available."""
+    raw = get_setting(session, "last_batch_provenance_json", "")
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
 def clear_telemetry_data(session: Session) -> Dict[str, int]:
     """Clear stored telemetry (investigations, alerts, flows, devices) while keeping settings, admins, models, and audit logs."""
     inv_deleted = int(session.execute(delete(Investigation)).rowcount or 0)
     alerts_deleted = int(session.execute(delete(Alert)).rowcount or 0)
     flows_deleted = int(session.execute(delete(TrafficFlow)).rowcount or 0)
     devices_deleted = int(session.execute(delete(Device)).rowcount or 0)
+    session.execute(delete(SystemSetting).where(SystemSetting.key == "last_batch_provenance_json"))
     session.flush()
     return {
         "investigations": inv_deleted,

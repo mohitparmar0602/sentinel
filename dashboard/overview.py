@@ -168,13 +168,22 @@ def render_overview_page() -> None:
             get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold))
         )
 
-    local_n = summary.get("local_iot_devices", 0) + summary.get("local_gateways", 0)
-    ext_n = summary.get("external_peers", 0)
+    local_n = (
+        summary.get("local_endpoints", 0)
+        + summary.get("registered_iot_devices", 0)
+        + summary.get("registered_gateways", 0)
+    )
+    ext_n = summary.get(
+        "external_total_peers",
+        summary.get("public_dns_services", 0)
+        + summary.get("external_peers", 0)
+        + summary.get("unknown_endpoints", 0),
+    )
     r1_c1, r1_c2, r1_c3 = st.columns(3)
     with r1_c1:
-        render_kpi_card("Local IoT / Gateways", local_n, "Private LAN segments", "cyan")
+        render_kpi_card("Local Endpoints / Assets", local_n, "Private LAN (incl. registered)", "cyan")
     with r1_c2:
-        render_kpi_card("External Peers", ext_n, "Cloud / DNS / Unknown Peers", "blue")
+        render_kpi_card("External Peers", ext_n, "Public DNS / Peers / Unknown", "blue")
     with r1_c3:
         render_kpi_card(
             "Traffic Flows",
@@ -226,10 +235,20 @@ def render_overview_page() -> None:
             from src.monitoring.traffic_replay import load_replay_batch
             from src.services.alert_service import process_flow_batch
 
-            batch_df, _ = load_replay_batch(sample_csv, offset=0, batch_size=25)
+            batch_df, total_rows = load_replay_batch(sample_csv, offset=0, batch_size=25)
             engine = _get_configured_engine()
             with get_db_session(settings.database_url) as session:
-                process_flow_batch(session, batch_df, engine, source_mode="simulation")
+                process_flow_batch(
+                    session,
+                    batch_df,
+                    engine,
+                    source_mode="simulation",
+                    batch_metadata={
+                        "dataset": "CICIoT2023",
+                        "source_file": sample_csv.name,
+                        "row_range": f"Rows 1-{len(batch_df)} (of {total_rows})",
+                    },
+                )
             st.session_state["monitoring_mode"] = "Simulation Mode (CICIoT2023 Demo)"
             st.rerun()
         return

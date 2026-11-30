@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import matplotlib
 
@@ -15,14 +17,33 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
+from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import (
+    BaseDocTemplate,
+    Frame,
+    Image,
+    NextPageTemplate,
+    PageBreak,
+    PageTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+)
 from sqlalchemy.orm import Session
 
 from config.constants import INCIDENT_STATUSES, SEVERITY_LEVELS
 from config.settings import get_settings
-from src.database.repository import get_dashboard_summary, list_alerts, list_devices
+from src.database.repository import (
+    get_batch_provenance,
+    get_dashboard_summary,
+    get_setting,
+    list_alerts,
+    list_devices,
+)
+from src.detection.explainer import qualify_detection_status
+from src.services.device_service import LOCAL_ASSET_ROLES
 
 
 def _sha256_file(path: Path) -> str:
@@ -31,6 +52,46 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _resolve_tzinfo(timezone_name: str) -> Any:
+    """Resolve IANA timezone via ZoneInfo with safe IST fallback when system tzdata is unavailable."""
+    tz_clean = (timezone_name or "Asia/Kolkata").strip() or "Asia/Kolkata"
+    try:
+        return ZoneInfo(tz_clean), tz_clean
+    except ZoneInfoNotFoundError:
+        if tz_clean == "Asia/Kolkata":
+            return timezone(timedelta(hours=5, minutes=30), "IST"), "Asia/Kolkata"
+        return timezone.utc, "UTC"
+
+
+def format_report_timestamps(
+    utc_dt: Optional[datetime] = None,
+    timezone_name: str = "Asia/Kolkata",
+) -> Dict[str, str]:
+    """Convert UTC timestamp accurately into configured local timezone with abbreviation and UTC offset."""
+    base_utc = utc_dt or datetime.now(timezone.utc)
+    if base_utc.tzinfo is None:
+        base_utc = base_utc.replace(tzinfo=timezone.utc)
+    else:
+        base_utc = base_utc.astimezone(timezone.utc)
+
+    tz_obj, resolved_name = _resolve_tzinfo(timezone_name)
+    local_dt = base_utc.astimezone(tz_obj)
+    raw_offset = local_dt.strftime("%z") or "+0000"
+    offset_label = f"UTC{raw_offset[:3]}:{raw_offset[3:]}"
+    tz_abbr = local_dt.tzname() or offset_label
+
+    return {
+        "utc_iso": base_utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "utc_human": base_utc.strftime("%d %b %Y, %H:%M:%S UTC"),
+        "local_iso": f"{local_dt.strftime('%Y-%m-%d %H:%M:%S')} {tz_abbr}",
+        "local_human": f"{local_dt.strftime('%d %b %Y, %H:%M:%S')} {tz_abbr} ({offset_label})",
+        "local_full": f"{local_dt.strftime('%Y-%m-%d %H:%M:%S')} {tz_abbr} ({offset_label} · {resolved_name})",
+        "timezone_name": resolved_name,
+        "tz_abbr": tz_abbr,
+        "utc_offset": offset_label,
+    }
 
 
 def verify_model_integrity_status() -> Dict[str, Any]:
@@ -64,10 +125,11 @@ def verify_model_integrity_status() -> Dict[str, Any]:
         "matched": matched,
         "total": total,
         "versions": versions,
+        "hybrid_version": hyb_cfg.get("hybrid_version", "hybrid-xgboost+if+rules-v2"),
         "selected_classifier": hyb_cfg.get("selected_classifier", "xgboost"),
-        "attack_probability_gate": hyb_cfg.get("attack_probability_gate", 0.85),
-        "anomaly_threshold": hyb_cfg.get("anomaly_threshold", 0.80),
-        "confidence_threshold": hyb_cfg.get("confidence_threshold", 0.60),
+        "attack_probability_gate": float(hyb_cfg.get("attack_probability_gate", 0.85)),
+        "anomaly_threshold": float(hyb_cfg.get("anomaly_threshold", 0.80)),
+        "confidence_threshold": float(hyb_cfg.get("confidence_threshold", 0.60)),
     }
 
 
@@ -88,29 +150,156 @@ def _describe_monitoring_provenance(source_modes: Dict[str, int]) -> tuple[str, 
     return mode_str, source_str
 
 
-def build_alerts_dataframe(session: Session, limit: int = 1000) -> pd.DataFrame:
-    """Convert persisted alerts into a clean tabular DataFrame for analytics and CSV export."""
+def derive_alert_report_fields(
+    alert: Any,
+    attack_gate: float = 0.85,
+    anomaly_threshold: float = 0.80,
+    confidence_threshold: float = 0.60,
+) -> Dict[str, Any]:
+    """Derive reconciled engine decision, escalation triggers, and analyst assessment for an alert."""
+    atk_prob = float(getattr(alert, "attack_probability", 0.0) or 0.0)
+    cls_conf = float(getattr(alert, "model_confidence", 0.0) or 0.0)
+    anom_score = float(getattr(alert, "anomaly_score", 0.0) or 0.0)
+    engine_decision = str(getattr(alert, "detection_status", "Classified Attack") or "Classified Attack")
+
+    try:
+        rule_hits = json.loads(getattr(alert, "rule_hits_json", "[]") or "[]")
+        if not isinstance(rule_hits, list):
+            rule_hits = []
+    except json.JSONDecodeError:
+        rule_hits = []
+
+    atk_triggered = engine_decision != "Unclassified Anomaly — Requires Investigation" and atk_prob >= attack_gate
+    anom_triggered = anom_score >= anomaly_threshold
+    rule_triggered = bool(rule_hits)
+
+    active_triggers: List[str] = []
+    if engine_decision == "Unclassified Anomaly — Requires Investigation":
+        if anom_triggered:
+            active_triggers.append(f"Anomaly >= {anomaly_threshold:.2f}")
+        else:
+            active_triggers.append("Isolation Forest Anomaly Screening")
+        if rule_triggered:
+            active_triggers.append(f"Rules: {', '.join(rule_hits)}")
+    else:
+        if atk_triggered:
+            active_triggers.append(f"Attack Prob >= {attack_gate:.2f}")
+        if anom_triggered:
+            active_triggers.append(f"Anomaly >= {anomaly_threshold:.2f}")
+        if rule_triggered:
+            active_triggers.append(f"Rules: {', '.join(rule_hits)}")
+        if not active_triggers:
+            active_triggers.append(f"Hybrid Escalation ({atk_prob:.1%})")
+
+    analyst_assessment = qualify_detection_status(engine_decision, cls_conf, confidence_threshold)
+    return {
+        "engine_decision": engine_decision,
+        "top_predicted_category": str(getattr(alert, "predicted_category", "Unknown")),
+        "attack_probability": atk_prob,
+        "class_confidence": cls_conf,
+        "anomaly_score": anom_score,
+        "hybrid_score": float(getattr(alert, "hybrid_score", 0.0) or 0.0),
+        "analyst_assessment": analyst_assessment,
+        "attack_prob_trigger": f"Yes (>= {attack_gate:.2f})" if atk_triggered else f"No (< {attack_gate:.2f})",
+        "anomaly_trigger": f"Yes (>= {anomaly_threshold:.2f})" if anom_triggered else f"No (< {anomaly_threshold:.2f})",
+        "rule_trigger": ", ".join(rule_hits) if rule_hits else "None",
+        "escalation_trigger": " + ".join(active_triggers),
+        "investigation_status": str(getattr(alert, "status", "New")),
+    }
+
+
+def validate_report_arithmetic(summary: Dict[str, Any]) -> None:
+    """Assert exact reconciliation invariants across telemetry, alerts, severities, statuses, and endpoints."""
+    total_flows = int(summary["total_flows"])
+    flow_sum = (
+        int(summary["benign_flows"])
+        + int(summary["classified_alerts"])
+        + int(summary["unclassified_anomalies"])
+        + int(summary["uncertain_flows"])
+    )
+    if flow_sum != total_flows:
+        raise ValueError(f"Flow arithmetic mismatch: {flow_sum} != {total_flows}")
+
+    total_alerts = int(summary["total_alerts"])
+    alert_sum = int(summary["classified_alerts"]) + int(summary["unclassified_anomalies"])
+    if alert_sum != total_alerts:
+        raise ValueError(f"Alert arithmetic mismatch: {alert_sum} != {total_alerts}")
+
+    sev_sum = sum(int(v) for v in (summary.get("severity_counts") or {}).values())
+    if sev_sum != total_alerts:
+        raise ValueError(f"Severity total mismatch: {sev_sum} != {total_alerts}")
+
+    status_sum = sum(int(v) for v in (summary.get("status_counts") or {}).values())
+    if status_sum != total_alerts:
+        raise ValueError(f"Status total mismatch: {status_sum} != {total_alerts}")
+
+    total_devices = int(summary["total_devices"])
+    endpoint_sum = (
+        int(summary.get("registered_iot_devices", 0))
+        + int(summary.get("registered_gateways", 0))
+        + int(summary.get("local_endpoints", 0))
+        + int(summary.get("public_dns_services", 0))
+        + int(summary.get("external_peers", 0))
+        + int(summary.get("unknown_endpoints", 0))
+    )
+    if endpoint_sum != total_devices:
+        raise ValueError(f"Endpoint inventory arithmetic mismatch: {endpoint_sum} != {total_devices}")
+
+
+def _resolve_thresholds(session: Session) -> tuple[float, float, float]:
+    settings = get_settings()
+    atk_gate = float(get_setting(session, "attack_probability_gate", str(settings.attack_probability_gate)))
+    anom_th = float(get_setting(session, "anomaly_score_threshold", str(settings.anomaly_score_threshold)))
+    conf_th = float(get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold)))
+    return atk_gate, anom_th, conf_th
+
+
+def build_alerts_dataframe(
+    session: Session,
+    limit: int = 1000,
+    timezone_name: Optional[str] = None,
+) -> pd.DataFrame:
+    """Convert persisted alerts into a reconciled tabular DataFrame for analytics and CSV export."""
+    settings = get_settings()
+    tz_name = timezone_name or getattr(settings, "app_timezone", "Asia/Kolkata")
+    atk_gate, anom_th, conf_th = _resolve_thresholds(session)
+
     alerts = list_alerts(session, limit=limit)
-    devices = {d.id: d.device_name for d in list_devices(session)}
+    devices = {d.id: d for d in list_devices(session)}
     rows: List[Dict[str, Any]] = []
     for a in alerts:
+        dev = devices.get(a.device_id)
+        ts_info = format_report_timestamps(a.timestamp, tz_name) if a.timestamp else {
+            "utc_iso": "",
+            "local_iso": "",
+            "timezone_name": tz_name,
+        }
+        derived = derive_alert_report_fields(a, atk_gate, anom_th, conf_th)
         rows.append(
             {
                 "Alert ID": a.alert_uid,
-                "Timestamp": a.timestamp.strftime("%Y-%m-%d %H:%M:%S") if a.timestamp else "",
-                "Device": devices.get(a.device_id, a.source_ip),
+                "Timestamp (UTC)": ts_info["utc_iso"],
+                "Local Timestamp": ts_info["local_iso"],
+                "Timezone": ts_info["timezone_name"],
+                "Endpoint / Asset": dev.device_name if dev else a.source_ip,
+                "Asset Role": dev.device_category if dev else "Unknown Endpoint",
                 "Source IP": a.source_ip,
                 "Destination IP": a.destination_ip,
                 "Dst Port": a.destination_port,
                 "Protocol": a.protocol,
-                "Attack Category": a.predicted_category,
-                "Detection Status": a.detection_status,
-                "Attack Probability": round(float(getattr(a, "attack_probability", 0.0)), 4),
-                "Class Confidence": round(float(a.model_confidence), 4),
-                "Anomaly Score": round(float(a.anomaly_score), 4),
-                "Hybrid Score": round(float(a.hybrid_score), 4),
+                "Engine Detection Status": derived["engine_decision"],
+                "Top Predicted Category": derived["top_predicted_category"],
+                "Attack Probability": round(derived["attack_probability"], 4),
+                "Class Confidence": round(derived["class_confidence"], 4),
+                "Anomaly Score": round(derived["anomaly_score"], 4),
+                "Hybrid Score": round(derived["hybrid_score"], 4),
+                "Analyst Assessment": derived["analyst_assessment"],
+                "Escalation Trigger": derived["escalation_trigger"],
+                "Attack Probability Trigger": derived["attack_prob_trigger"],
+                "Anomaly Threshold Trigger": derived["anomaly_trigger"],
+                "Deterministic Rule Trigger": derived["rule_trigger"],
                 "Severity": a.severity,
-                "Status": a.status,
+                "Investigation Status": derived["investigation_status"],
                 "Source Mode": a.source_mode,
                 "Model Version": a.model_version,
                 "Evidence": a.evidence_summary,
@@ -119,11 +308,15 @@ def build_alerts_dataframe(session: Session, limit: int = 1000) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def export_alerts_csv(session: Session, filename: str | None = None) -> Path:
+def export_alerts_csv(
+    session: Session,
+    filename: str | None = None,
+    timezone_name: Optional[str] = None,
+) -> Path:
     """Export alerts table to CSV in exports/ and return file path."""
     settings = get_settings()
     settings.ensure_directories()
-    df = build_alerts_dataframe(session)
+    df = build_alerts_dataframe(session, timezone_name=timezone_name)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     out_path = settings.exports_dir / (filename or f"iot_sentinel_alerts_{stamp}.csv")
     df.to_csv(out_path, index=False)
@@ -131,21 +324,21 @@ def export_alerts_csv(session: Session, filename: str | None = None) -> Path:
 
 
 def _render_report_charts_png(summary: Dict[str, Any]) -> io.BytesIO:
-    """Render 4 executive summary charts (category, severity, detection status, asset roles) as PNG bytes."""
+    """Render 4 executive summary charts (category, severity, detection status, endpoint classification)."""
     fig, axes = plt.subplots(2, 2, figsize=(10.5, 5.8), dpi=140)
     fig.patch.set_facecolor("white")
 
-    # 1. Attack Category Distribution
+    # 1. Top Predicted Category Distribution
     ax1 = axes[0, 0]
     cats = summary.get("category_counts") or {}
     if cats:
         items = sorted(cats.items(), key=lambda x: x[1], reverse=True)
         ax1.barh([k for k, _ in items][::-1], [v for _, v in items][::-1], color="#2563EB")
-        ax1.set_title("Alert Attack Category Distribution", fontsize=9.5, fontweight="bold")
+        ax1.set_title("Alert Top Predicted Category Distribution", fontsize=9.5, fontweight="bold")
         ax1.set_xlabel("Alerts", fontsize=8)
     else:
         ax1.text(0.5, 0.5, "No Alerts Generated", ha="center", va="center", color="#64748B")
-        ax1.set_title("Alert Attack Category Distribution", fontsize=9.5, fontweight="bold")
+        ax1.set_title("Alert Top Predicted Category Distribution", fontsize=9.5, fontweight="bold")
         ax1.set_xticks([])
         ax1.set_yticks([])
 
@@ -188,18 +381,29 @@ def _render_report_charts_png(summary: Dict[str, Any]) -> io.BytesIO:
         ax3.set_xticks([])
         ax3.set_yticks([])
 
-    # 4. Asset / Device Role Distribution
+    # 4. Mutually Exclusive Endpoint / Asset Role Distribution
     ax4 = axes[1, 1]
-    roles = summary.get("device_role_counts") or {}
-    if roles:
-        items = sorted(roles.items(), key=lambda x: x[1], reverse=True)
-        r_colors = ["#0891B2" if "Local" in k else "#64748B" for k, _ in items][::-1]
-        ax4.barh([k for k, _ in items][::-1], [v for _, v in items][::-1], color=r_colors)
-        ax4.set_title("Network Asset Classification", fontsize=9.5, fontweight="bold")
-        ax4.set_xlabel("Unique IPs", fontsize=8)
+    endpoint_buckets = [
+        ("Registered IoT Devices", int(summary.get("registered_iot_devices", 0))),
+        ("Registered Gateways", int(summary.get("registered_gateways", 0))),
+        ("Local Endpoints", int(summary.get("local_endpoints", 0))),
+        ("Public DNS", int(summary.get("public_dns_services", 0))),
+        ("External Peers", int(summary.get("external_peers", 0))),
+        ("Unknown Endpoints", int(summary.get("unknown_endpoints", 0))),
+    ]
+    active_roles = [(k, v) for k, v in endpoint_buckets if v > 0]
+    if active_roles:
+        active_roles.sort(key=lambda x: x[1], reverse=True)
+        r_colors = [
+            "#0891B2" if k in {"Local Endpoints", "Registered IoT Devices", "Registered Gateways"} else "#64748B"
+            for k, _ in active_roles
+        ][::-1]
+        ax4.barh([k for k, _ in active_roles][::-1], [v for _, v in active_roles][::-1], color=r_colors)
+        ax4.set_title("Endpoint & Asset Classification", fontsize=9.5, fontweight="bold")
+        ax4.set_xlabel("Unique Endpoints", fontsize=8)
     else:
-        ax4.text(0.5, 0.5, "No Assets Observed", ha="center", va="center", color="#64748B")
-        ax4.set_title("Network Asset Classification", fontsize=9.5, fontweight="bold")
+        ax4.text(0.5, 0.5, "No Endpoints Observed", ha="center", va="center", color="#64748B")
+        ax4.set_title("Endpoint & Asset Classification", fontsize=9.5, fontweight="bold")
         ax4.set_xticks([])
         ax4.set_yticks([])
 
@@ -216,7 +420,13 @@ def _render_report_charts_png(summary: Dict[str, Any]) -> io.BytesIO:
     return buf
 
 
-def _styled_table(data: List[List[str]], col_widths: List[int], header_hex: str = "#0F172A") -> Table:
+def _styled_table(
+    data: List[List[Any]],
+    col_widths: List[int],
+    header_hex: str = "#0F172A",
+    font_size: float = 7.5,
+    padding: int = 4,
+) -> Table:
     tbl = Table(data, colWidths=col_widths, repeatRows=1)
     tbl.setStyle(
         TableStyle(
@@ -225,13 +435,17 @@ def _styled_table(data: List[List[str]], col_widths: List[int], header_hex: str 
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                ("FONTSIZE", (0, 0), (-1, -1), font_size),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("PADDING", (0, 0), (-1, -1), 4),
+                ("PADDING", (0, 0), (-1, -1), padding),
             ]
         )
     )
     return tbl
+
+
+def _p(text: Any, style: ParagraphStyle) -> Paragraph:
+    return Paragraph(escape(str(text)), style)
 
 
 def export_security_pdf(
@@ -240,40 +454,61 @@ def export_security_pdf(
     monitoring_mode: str | None = None,
     capture_source: str | None = None,
     batch_identifier: str | None = None,
+    timezone_name: str | None = None,
+    now_utc: datetime | None = None,
 ) -> Path:
-    """Generate a structured, transparent PDF security incident & monitoring report."""
+    """Generate an audit-ready PDF security report with accurate local timezone, triggers, provenance, and landscape alert table."""
     settings = get_settings()
     settings.ensure_directories()
-    stamp_utc = datetime.now(timezone.utc)
-    stamp_local = datetime.now().astimezone()
-    out_path = settings.exports_dir / (
-        filename or f"iot_sentinel_report_{stamp_utc.strftime('%Y%m%d_%H%M%S')}.pdf"
-    )
+
+    tz_name = timezone_name or getattr(settings, "app_timezone", "Asia/Kolkata")
+    ts_now = format_report_timestamps(now_utc, tz_name)
+    stamp_file = (now_utc or datetime.now(timezone.utc)).strftime("%Y%m%d_%H%M%S")
+    out_path = settings.exports_dir / (filename or f"iot_sentinel_report_{stamp_file}.pdf")
 
     summary = get_dashboard_summary(session)
+    validate_report_arithmetic(summary)
+    atk_gate, anom_th, conf_th = _resolve_thresholds(session)
     alerts = list_alerts(session, limit=25)
     devices = list_devices(session)
     integrity = verify_model_integrity_status()
+    prov = get_batch_provenance(session) or {}
     inferred_mode, inferred_src = _describe_monitoring_provenance(summary.get("source_modes", {}))
 
     mode_display = monitoring_mode or inferred_mode
-    source_display = capture_source or inferred_src
-    batch_display = batch_identifier or (
-        f"Latest {summary['total_flows']} persisted flows" if summary["total_flows"] > 0 else "None"
+    dataset_display = prov.get("dataset") or ("CICIoT2023" if "simulation" in (summary.get("source_modes") or {}) else "N/A")
+    source_file_display = capture_source or prov.get("source_file") or inferred_src
+    batch_id_display = batch_identifier or prov.get("batch_id") or "N/A (No Recorded Batch UUID)"
+    row_range_display = prov.get("row_range") or f"Latest {summary['total_flows']} persisted flows"
+    batch_size_display = str(prov.get("batch_size", summary["total_flows"]))
+
+    # Dual Portrait / Landscape PageTemplates so wide alert tables preserve full IPs cleanly
+    margin = 28
+    p_w, p_h = letter
+    l_w, l_h = landscape(letter)
+    doc = BaseDocTemplate(str(out_path), pagesize=letter, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin)
+    portrait_frame = Frame(margin, margin, p_w - 2 * margin, p_h - 2 * margin, id="portrait_frame")
+    landscape_frame = Frame(margin, margin, l_w - 2 * margin, l_h - 2 * margin, id="landscape_frame")
+    doc.addPageTemplates(
+        [
+            PageTemplate(id="Portrait", frames=[portrait_frame], pagesize=letter),
+            PageTemplate(id="Landscape", frames=[landscape_frame], pagesize=landscape(letter)),
+        ]
     )
 
-    doc = SimpleDocTemplate(
-        str(out_path), pagesize=letter, leftMargin=32, rightMargin=32, topMargin=32, bottomMargin=32
-    )
     styles = getSampleStyleSheet()
-    small_note = ParagraphStyle("SmallNote", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#475569"))
-    elements: List[Any] = []
+    small_note = ParagraphStyle("SmallNote", parent=styles["Normal"], fontSize=8, leading=10, textColor=colors.HexColor("#475569"))
+    cell_style = ParagraphStyle("CellText", parent=styles["Normal"], fontSize=6.8, leading=8.5, textColor=colors.HexColor("#0F172A"))
+    head_cell_style = ParagraphStyle("HeadCellText", parent=styles["Normal"], fontSize=6.8, leading=8.5, textColor=colors.white, fontName="Helvetica-Bold")
+    mono_cell_style = ParagraphStyle("MonoCell", parent=styles["Normal"], fontSize=6.8, leading=8.5, fontName="Courier", textColor=colors.HexColor("#0F172A"))
 
+    elements: List[Any] = []
     elements.append(Paragraph("IoT Sentinel AI — Security Incident & Monitoring Report", styles["Title"]))
     elements.append(
         Paragraph(
-            f"<b>Generated (UTC):</b> {stamp_utc.strftime('%Y-%m-%d %H:%M:%S UTC')} &nbsp;|&nbsp; "
-            f"<b>Local Time:</b> {stamp_local.strftime('%Y-%m-%d %H:%M:%S %Z')}",
+            f"<b>Generated (UTC):</b> {escape(ts_now['utc_human'])} &nbsp;|&nbsp; "
+            f"<b>Local Time ({escape(ts_now['tz_abbr'])}):</b> {escape(ts_now['local_human'])} &nbsp;|&nbsp; "
+            f"<b>Timezone:</b> {escape(ts_now['timezone_name'])}",
             styles["Normal"],
         )
     )
@@ -286,35 +521,39 @@ def export_security_pdf(
         f"IF={vers.get('isolation_forest', 'N/A')}"
     )
     meta_rows = [
-        ["Monitoring & Model Provenance", "Details"],
-        ["Monitoring Mode", mode_display],
-        ["Dataset / Capture Source", source_display[:120]],
-        ["Batch Identifier", batch_display],
-        ["Active Classifier & Gate", f"{integrity['selected_classifier']} (attack_prob_gate >= {integrity['attack_probability_gate']:.2f}, anom >= {integrity['anomaly_threshold']:.2f})"],
-        ["Model Versions", ver_str],
-        ["Artifact SHA-256 Checksums", integrity["status"]],
+        ["Monitoring, Batch Provenance & Model Integrity", "Details"],
+        ["Monitoring Mode", _p(mode_display, cell_style)],
+        ["Dataset & Source File", _p(f"{dataset_display} | {source_file_display}", cell_style)],
+        ["Batch ID", _p(batch_id_display, mono_cell_style)],
+        ["Batch Size & Replay Row Range", _p(f"{batch_size_display} flows | {row_range_display}", cell_style)],
+        ["Active Model & Hybrid Version", _p(f"{integrity['selected_classifier']} | {integrity['hybrid_version']}", cell_style)],
+        ["Locked Detection Gates", _p(f"attack_prob >= {atk_gate:.2f} OR anomaly >= {anom_th:.2f} OR rule_hit | class_conf_qual < {conf_th:.2f}", cell_style)],
+        ["Model Versions", _p(ver_str, cell_style)],
+        ["Artifact SHA-256 Checksums", _p(integrity["status"], cell_style)],
     ]
-    elements.append(_styled_table(meta_rows, [165, 383], header_hex="#1E293B"))
+    elements.append(_styled_table(meta_rows, [175, 381], header_hex="#1E293B"))
     elements.append(Spacer(1, 10))
 
-    # Executive Flow & Asset Breakdown Table
-    elements.append(Paragraph("1. Executive Telemetry & Detection Summary", styles["Heading2"]))
+    # Executive Flow & Mutually Exclusive Endpoint Breakdown Table
+    elements.append(Paragraph("1. Executive Telemetry, Detection & Endpoint Summary", styles["Heading2"]))
     exec_rows = [
-        ["Telemetry Metric", "Count", "Asset / Response Metric", "Count"],
-        ["Total Flows Analysed", str(summary["total_flows"]), "Unique Tracked Endpoints", str(summary["total_devices"])],
-        ["Benign Flows (Normal)", str(summary["benign_flows"]), "Local IoT Devices", str(summary["local_iot_devices"])],
-        ["Classified Attacks", str(summary["classified_alerts"]), "Local Gateways", str(summary["local_gateways"])],
-        ["Unclassified Anomalies", str(summary["unclassified_anomalies"]), "External / DNS / Peers", str(summary["external_peers"])],
-        ["Uncertain Flows (Gated)", str(summary["uncertain_flows"]), "Open Critical / High Alerts", str(summary["critical_high_alerts"])],
-        ["Total Alerts Emitted", str(summary["total_alerts"]), "Quarantined (Simulated)", str(summary["quarantined_devices"])],
+        ["Telemetry / Detection Metric", "Count", "Endpoint / Response Inventory", "Count"],
+        ["Total Flows Analysed", str(summary["total_flows"]), "Total Tracked Endpoints (Sum Below)", str(summary["total_devices"])],
+        ["Benign Flows (Normal)", str(summary["benign_flows"]), "Registered IoT Devices (Verified)", str(summary["registered_iot_devices"])],
+        ["Classified Attack Alerts (Engine)", str(summary["classified_alerts"]), "Registered Gateways (Verified)", str(summary["registered_gateways"])],
+        ["Unclassified Anomaly Alerts", str(summary["unclassified_anomalies"]), "Local Endpoints (Unverified Private IPs)", str(summary["local_endpoints"])],
+        ["Uncertain Flows (Held Below Gate)", str(summary["uncertain_flows"]), "Public DNS Resolvers", str(summary["public_dns_services"])],
+        ["Total Alerts Emitted", str(summary["total_alerts"]), "External Network Peers", str(summary["external_peers"])],
+        ["Open Critical / High Alerts", str(summary["critical_high_alerts"]), "Unknown Endpoints", str(summary["unknown_endpoints"])],
+        ["Quarantined Endpoints (Simulated)", str(summary["quarantined_devices"]), "Confirmed Incidents (Admin)", str(summary["status_counts"].get("Confirmed", 0))],
     ]
-    elements.append(_styled_table(exec_rows, [145, 70, 165, 70], header_hex="#0F172A"))
+    elements.append(_styled_table(exec_rows, [160, 58, 220, 118], header_hex="#0F172A"))
     elements.append(Spacer(1, 10))
 
     # Charts Section
     elements.append(Paragraph("2. Visual Analytics", styles["Heading2"]))
     chart_buf = _render_report_charts_png(summary)
-    elements.append(Image(chart_buf, width=540, height=298))
+    elements.append(Image(chart_buf, width=548, height=302))
     elements.append(Spacer(1, 8))
 
     # Investigation Lifecycle Summary
@@ -324,62 +563,104 @@ def export_security_pdf(
         ["Pending (New)", "Acknowledged", "Investigating", "Confirmed (Admin)", "False Positive", "Resolved"],
         [str(sc.get(st_name, 0)) for st_name in INCIDENT_STATUSES],
     ]
-    elements.append(_styled_table(inv_rows, [90, 90, 90, 98, 90, 90], header_hex="#334155"))
+    elements.append(_styled_table(inv_rows, [92, 92, 92, 96, 92, 92], header_hex="#334155"))
     elements.append(
         Paragraph(
-            "Note: AI classifications are probabilistic indicators; only administrator-triaged 'Confirmed' "
-            "alerts represent verified security incidents. Device containment is simulated unless externally integrated.",
+            "Note: Engine decisions (Classified Attack / Unclassified Anomaly) are probabilistic screening outputs; "
+            f"predictions with top single-class confidence < {conf_th:.0%} carry the analyst assessment 'Attack likely — subtype uncertain'. "
+            "Only administrator-triaged 'Confirmed' records represent verified incidents.",
             small_note,
         )
     )
     elements.append(Spacer(1, 10))
 
-    # Asset Classification Table (Unique Assets: Local IoT vs Gateways vs External/DNS)
-    elements.append(Paragraph("4. Network Asset & Peer Classification (Top 15 Unique IPs)", styles["Heading2"]))
+    # Asset Classification Table (Top 15 Unique IPs with Full Unclipped Wrapping)
+    elements.append(Paragraph("4. Endpoint & Peer Inventory Classification (Top 15 Unique IPs)", styles["Heading2"]))
     if devices:
-        dev_rows = [["Unique Device Name", "IP Address", "Asset Role", "Scope", "Flows", "Alerts", "Risk State"]]
+        dev_rows: List[List[Any]] = [
+            [_p(h, head_cell_style) for h in ["Endpoint / Asset Identifier", "IP Address", "Classification Role", "Scope", "Flows", "Alerts", "Risk State"]]
+        ]
         for d in devices[:15]:
-            scope = "Local" if d.device_category in {"Local IoT Devices", "Local Gateways"} else "External"
+            scope = "Local" if d.device_category in LOCAL_ASSET_ROLES else "External"
             dev_rows.append(
                 [
-                    d.device_name[:26],
-                    d.ip_address,
-                    d.device_category[:22],
-                    scope,
-                    str(d.total_flows),
-                    str(d.alert_count),
-                    d.risk_state[:22],
+                    _p(d.device_name, cell_style),
+                    _p(d.ip_address, mono_cell_style),
+                    _p(d.device_category, cell_style),
+                    _p(scope, cell_style),
+                    _p(str(d.total_flows), cell_style),
+                    _p(str(d.alert_count), cell_style),
+                    _p(d.risk_state, cell_style),
                 ]
             )
-        elements.append(_styled_table(dev_rows, [120, 88, 108, 46, 38, 38, 110], header_hex="#0F172A"))
+        elements.append(_styled_table(dev_rows, [126, 96, 114, 44, 38, 38, 100], header_hex="#0F172A", font_size=6.8, padding=3))
     else:
-        elements.append(Paragraph("No network assets recorded in database.", small_note))
-    elements.append(Spacer(1, 10))
+        elements.append(Paragraph("No network endpoints recorded in database.", small_note))
 
-    # Security Incident Table (Distinguishing Attack Probability vs Class Confidence)
-    elements.append(Paragraph("5. Recent Security Alerts (Top 25 — Attack Probability vs Class Confidence)", styles["Heading2"]))
+    # Section 5 on Landscape Page for Full IPs, Triggers, Separation, & Wrapping
+    elements.append(NextPageTemplate("Landscape"))
+    elements.append(PageBreak())
+    elements.append(
+        Paragraph(
+            "5. Detailed Security Alerts (Top 25 — Full IPs, Engine Decision, Escalation Trigger & Analyst Assessment)",
+            styles["Heading2"],
+        )
+    )
+    elements.append(
+        Paragraph(
+            f"Thresholds applied: Attack Probability Gate >= {atk_gate:.2f} | Anomaly Score >= {anom_th:.2f} | "
+            f"Subtype Confidence Qualification < {conf_th:.2f}. Local timestamps displayed in {escape(ts_now['tz_abbr'])} ({escape(ts_now['utc_offset'])}).",
+            small_note,
+        )
+    )
+    elements.append(Spacer(1, 6))
+
     if alerts:
-        alert_rows = [
-            ["Alert ID", "Time (UTC)", "Src -> Dst IP", "Category", "Atk Prob", "Cls Conf", "Anom", "Severity", "Inv. Status"]
+        headers = [
+            "Alert ID",
+            f"Time ({ts_now['tz_abbr']})",
+            "Source IP",
+            "Destination IP",
+            "Engine Detection Status",
+            "Top Category",
+            "Atk Prob",
+            "Cls Conf",
+            "Anom",
+            "Escalation Trigger",
+            "Analyst Assessment",
+            "Severity",
+            "Inv. Status",
         ]
+        alert_rows: List[List[Any]] = [[_p(h, head_cell_style) for h in headers]]
         for a in alerts:
-            atk_p = float(getattr(a, "attack_probability", 0.0) or 0.0)
-            ts_str = a.timestamp.strftime("%m-%d %H:%M") if a.timestamp else ""
+            derived = derive_alert_report_fields(a, atk_gate, anom_th, conf_th)
+            ts_local = format_report_timestamps(a.timestamp, tz_name)["local_iso"] if a.timestamp else ""
             alert_rows.append(
                 [
-                    a.alert_uid,
-                    ts_str,
-                    f"{a.source_ip} -> {a.destination_ip}"[:28],
-                    a.predicted_category[:18],
-                    f"{atk_p:.0%}" if atk_p > 0 else "—",
-                    f"{a.model_confidence:.0%}",
-                    f"{a.anomaly_score:.2f}",
-                    a.severity,
-                    a.status,
+                    _p(a.alert_uid, mono_cell_style),
+                    _p(ts_local, cell_style),
+                    _p(a.source_ip, mono_cell_style),
+                    _p(a.destination_ip, mono_cell_style),
+                    _p(derived["engine_decision"], cell_style),
+                    _p(derived["top_predicted_category"], cell_style),
+                    _p(f"{derived['attack_probability']:.1%}", cell_style),
+                    _p(f"{derived['class_confidence']:.1%}", cell_style),
+                    _p(f"{derived['anomaly_score']:.2f}", cell_style),
+                    _p(derived["escalation_trigger"], cell_style),
+                    _p(derived["analyst_assessment"], cell_style),
+                    _p(a.severity, cell_style),
+                    _p(derived["investigation_status"], cell_style),
                 ]
             )
+        # Sum of column widths = 736pt exact fit inside Landscape Letter (792 - 56)
         elements.append(
-            _styled_table(alert_rows, [56, 54, 114, 74, 42, 42, 34, 48, 64], header_hex="#1E3A8A")
+            _styled_table(
+                alert_rows,
+                [54, 68, 78, 78, 64, 48, 36, 36, 32, 86, 76, 38, 42],
+                header_hex="#1E3A8A",
+                font_size=6.8,
+                padding=3,
+            )
         )
     else:
         elements.append(Paragraph("Zero security alerts generated in the current monitoring window.", small_note))

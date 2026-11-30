@@ -135,11 +135,25 @@ def render_network_monitor_page() -> None:
                     st.error(f"Invalid uploaded traffic CSV: {exc}")
                     return
                 total_rows = up_info["rows"]
-                batch_df = df_up.iloc[offset % total_rows : min((offset % total_rows) + batch_size, total_rows)].copy()
+                start = offset % total_rows
+                end = min(start + batch_size, total_rows)
+                batch_df = df_up.iloc[start:end].copy()
                 mode_source = "csv_upload"
+                batch_meta = {
+                    "dataset": "Uploaded Flow CSV",
+                    "source_file": getattr(uploaded, "name", "uploaded.csv"),
+                    "row_range": f"Rows {start + 1}-{end} (of {total_rows})",
+                }
             elif selected_sample is not None:
                 batch_df, total_rows = load_replay_batch(selected_sample, offset=offset, batch_size=batch_size)
+                start = offset % max(total_rows, 1)
+                end = min(start + len(batch_df), total_rows)
                 mode_source = "simulation"
+                batch_meta = {
+                    "dataset": "CICIoT2023",
+                    "source_file": selected_sample.name,
+                    "row_range": f"Rows {start + 1}-{end} (of {total_rows})",
+                }
             else:
                 st.error("No sample CSV available in `data/samples/`.")
                 return
@@ -164,6 +178,7 @@ def render_network_monitor_page() -> None:
                         df=batch_df,
                         engine=engine,
                         source_mode=mode_source,
+                        batch_metadata=batch_meta,
                     )
                     log_audit_event(
                         session,
@@ -228,6 +243,11 @@ def render_network_monitor_page() -> None:
                         df=capture.flows_df,
                         engine=engine,
                         source_mode=f"live_capture:{chosen_iface}",
+                        batch_metadata={
+                            "dataset": "Authorised Live Interface Capture",
+                            "source_file": f"interface:{chosen_iface}",
+                            "row_range": f"Flows 1-{len(capture.flows_df)} ({capture.packets_captured} pkts)",
+                        },
                     )
                     log_audit_event(
                         session,

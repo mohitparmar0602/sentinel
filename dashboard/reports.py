@@ -45,7 +45,7 @@ def render_reports_page() -> None:
     with c4:
         render_kpi_card("False Positives", fp_count, f"Analyst FP rate: {fp_rate:.1%}", "amber")
     with c5:
-        render_kpi_card("Monitored Assets", summary["total_devices"], "In SQLite inventory", "green")
+        render_kpi_card("Tracked Endpoints", summary["total_devices"], "In SQLite inventory", "green")
 
     if alerts_df.empty:
         st.info("No alert records available for analytics or export yet.")
@@ -53,40 +53,43 @@ def render_reports_page() -> None:
 
     col_a, col_b = st.columns(2)
     with col_a:
-        cat_counts = alerts_df["Attack Category"].value_counts().reset_index()
-        cat_counts.columns = ["Attack Category", "Alerts"]
+        cat_counts = alerts_df["Top Predicted Category"].value_counts().reset_index()
+        cat_counts.columns = ["Top Predicted Category", "Alerts"]
         fig_cat = px.bar(
             cat_counts,
-            x="Attack Category",
+            x="Top Predicted Category",
             y="Alerts",
-            color="Attack Category",
+            color="Top Predicted Category",
             color_discrete_map=CATEGORY_COLORS,
-            title="Attack Category Distribution",
+            title="Top Predicted Category Distribution",
         )
         fig_cat.update_layout(showlegend=False)
         st.plotly_chart(style_plotly_fig(fig_cat, height=340), use_container_width=True)
 
     with col_b:
         dev_rows = [
-            {"Device": d.device_name, "Alerts": d.alert_count, "Flows": d.total_flows}
+            {"Endpoint": d.device_name, "Alerts": d.alert_count, "Flows": d.total_flows}
             for d in devices[:10]
             if d.alert_count > 0
         ]
         if dev_rows:
             fig_dev = px.bar(
                 pd.DataFrame(dev_rows),
-                x="Device",
+                x="Endpoint",
                 y="Alerts",
                 color="Alerts",
                 color_continuous_scale="Reds",
-                title="Most Attacked IoT Devices",
+                title="Most Alerted Endpoints",
             )
             fig_dev.update_coloraxes(colorbar_tickformat=",d", colorbar_nticks=4)
             st.plotly_chart(style_plotly_fig(fig_dev, height=340), use_container_width=True)
         else:
-            st.caption("No attacked devices to chart yet.")
+            st.caption("No alerted endpoints to chart yet.")
 
-    alerts_df["Date"] = pd.to_datetime(alerts_df["Timestamp"], errors="coerce").dt.date.astype(str)
+    alerts_df["Date"] = pd.to_datetime(
+        alerts_df["Timestamp (UTC)"].astype(str).str.replace(" UTC", "", regex=False),
+        errors="coerce",
+    ).dt.date.astype(str)
     daily = alerts_df.groupby(["Date", "Severity"]).size().reset_index(name="Count")
     fig_daily = px.bar(
         daily,

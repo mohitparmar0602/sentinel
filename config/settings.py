@@ -112,6 +112,7 @@ class Settings:
     admin_username: str = field(default_factory=lambda: _cfg("ADMIN_USERNAME", "admin").strip() or "admin")
     admin_default_password: str = field(default_factory=_resolve_admin_password)
     log_level: str = field(default_factory=lambda: _cfg("LOG_LEVEL", "INFO"))
+    app_timezone: str = field(default_factory=lambda: _cfg("APP_TIMEZONE", "Asia/Kolkata").strip() or "Asia/Kolkata")
     is_cloud_hosted: bool = field(default_factory=_detect_cloud_hosted)
 
     def __post_init__(self) -> None:

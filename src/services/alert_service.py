@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
@@ -14,6 +16,7 @@ from src.database.repository import (
     create_alert,
     get_setting,
     record_traffic_flow,
+    save_batch_provenance,
     update_alert_investigation,
     upsert_device,
 )
@@ -37,6 +40,7 @@ class BatchIngestionSummary:
     classified_attacks: int = 0
     unclassified_anomalies: int = 0
     uncertain_predictions: int = 0
+    batch_id: str = ""
 
 
 def _safe_int(value: Any, default: int = 0) -> int:
@@ -62,11 +66,14 @@ def process_flow_batch(
     df: pd.DataFrame,
     engine: HybridDetectionEngine,
     source_mode: str = "simulation",
+    batch_metadata: Optional[Dict[str, Any]] = None,
 ) -> BatchIngestionSummary:
     """Run hybrid AI detection on a batch of flows and persist devices, flows, and alerts."""
     if df.empty:
         return BatchIngestionSummary(0, 0, 0, 0, 0, 0.0)
 
+    meta = dict(batch_metadata or {})
+    batch_id = str(meta.get("batch_id") or uuid.uuid4())
     results: List[DetectionResult] = engine.analyze_batch(df)
     records = df.to_dict(orient="records")
 
@@ -93,7 +100,7 @@ def process_flow_batch(
         )
         direction = infer_direction(src_ip, dst_ip)
 
-        asset_info = classify_ip_asset(src_ip, dst_port)
+        asset_info = classify_ip_asset(src_ip, dst_port, asset_metadata=row)
         device = upsert_device(
             session=session,
             ip_address=src_ip,
@@ -190,6 +197,17 @@ def process_flow_batch(
         )
 
     avg_ms = sum(r.inference_ms for r in results) / max(len(results), 1)
+    provenance = {
+        "dataset": str(meta.get("dataset") or ("CICIoT2023" if source_mode == "simulation" else source_mode)),
+        "source_file": str(meta.get("source_file") or ("Simulation Batch" if source_mode == "simulation" else source_mode)),
+        "batch_size": int(len(results)),
+        "batch_id": batch_id,
+        "row_range": str(meta.get("row_range") or f"Rows 1-{len(results)}"),
+        "model": str(getattr(engine.classifier, "model_name", "xgboost")),
+        "hybrid_version": str(getattr(engine, "model_version", "hybrid-v2")),
+        "ingested_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+    save_batch_provenance(session, provenance)
     return BatchIngestionSummary(
         flows_processed=len(results),
         malicious_detected=malicious_count,
@@ -200,6 +218,7 @@ def process_flow_batch(
         classified_attacks=classified_count,
         unclassified_anomalies=unclassified_count,
         uncertain_predictions=uncertain_count,
+        batch_id=batch_id,
     )
 
 

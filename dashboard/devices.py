@@ -14,7 +14,7 @@ from dashboard.components import render_kpi_card, render_page_header
 from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
 from src.database.repository import list_alerts, list_devices, list_recent_flows
-from src.services.device_service import build_network_topology, request_device_containment
+from src.services.device_service import LOCAL_ASSET_ROLES, build_network_topology, request_device_containment
 
 
 def _render_topology_chart(graph: nx.Graph) -> go.Figure:
@@ -111,14 +111,14 @@ def render_devices_page() -> None:
         graph = build_network_topology(session)
 
     total = len(devices)
-    local_count = sum(1 for d in devices if d.device_category in {"Local IoT Devices", "Local Gateways"})
+    local_count = sum(1 for d in devices if d.device_category in LOCAL_ASSET_ROLES)
     ext_count = total - local_count
     high_risk = sum(1 for d in devices if d.risk_state in {"High Risk", "Warning"})
     quarantined = sum(1 for d in devices if d.is_quarantined)
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        render_kpi_card("Local IoT / Gateways", local_count, f"External / DNS peers: {ext_count}", "cyan")
+        render_kpi_card("Local Endpoints / Reg.", local_count, f"External / DNS peers: {ext_count}", "cyan")
     with c2:
         render_kpi_card("Total Unique Assets", total, "Private + Public endpoints", "green")
     with c3:
@@ -138,7 +138,7 @@ def render_devices_page() -> None:
             "ID": d.id,
             "Unique Asset Name": d.device_name,
             "IP Address": d.ip_address,
-            "Scope": "Local" if d.device_category in {"Local IoT Devices", "Local Gateways"} else "External",
+            "Scope": "Local" if d.device_category in LOCAL_ASSET_ROLES else "External",
             "Asset Role": d.device_category,
             "Protocols": d.protocol,
             "Observed Services": ", ".join(json.loads(d.observed_services or "[]")) or "—",
