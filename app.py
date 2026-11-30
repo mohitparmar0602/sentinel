@@ -53,15 +53,20 @@ def _render_login_screen() -> None:
             """,
             unsafe_allow_html=True,
         )
+        is_prod = getattr(
+            settings,
+            "is_production",
+            str(getattr(settings, "app_env", "")).strip().lower() in {"production", "prod"},
+        )
         with st.form("admin_login_form"):
             username = st.text_input(
                 "Administrator Username",
-                value="" if settings.is_production else settings.admin_username,
+                value="" if is_prod else settings.admin_username,
             )
             password = st.text_input("Password", type="password", value="")
             submitted = st.form_submit_button("Sign In to SOC Console", type="primary", use_container_width=True)
 
-        if not settings.is_production:
+        if not is_prod:
             st.caption(
                 "Local development mode active. Use the administrator credentials configured in your local `.env`."
             )
