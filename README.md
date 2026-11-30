@@ -39,7 +39,7 @@ capstone/
 │   ├── database/           # SQLite + SQLAlchemy ORM models & CRUD repository
 │   ├── services/           # Alert ingestion pipeline, device topology/containment, CSV/PDF reports
 │   └── security/           # PBKDF2 admin authentication & audit logger
-├── dashboard/              # 8 modular Streamlit SOC pages
+├── dashboard/              # 9 modular Streamlit SOC pages
 ├── tests/                  # Pytest unit and integration test suite
 └── exports/                # Generated CSV & PDF executive security reports
 ```

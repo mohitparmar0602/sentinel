@@ -24,6 +24,7 @@ KNOWN_INSECURE_DEFAULTS = {
     "Sentinel@2026!",
     "Sentinel@2026!ChangeMe",
     "<REPLACE_WITH_LOCAL_RANDOM_SECRET>",
+    "<REPLACE_WITH_ADMIN_USERNAME>",
     "<REPLACE_WITH_LOCAL_ADMIN_PASSWORD>",
     "<REPLACE_WITH_STRONG_RANDOM_SECRET>",
     "<REPLACE_WITH_UNIQUE_STRONG_PASSWORD>",
@@ -132,6 +133,13 @@ class Settings:
             raise ProductionConfigurationError(
                 "Production startup aborted: SECRET_KEY must be explicitly configured with a "
                 "strong random secret (at least 16 characters) and cannot use a development/placeholder default."
+            )
+        if (
+            not self.admin_username
+            or self.admin_username in {"<REPLACE_WITH_ADMIN_USERNAME>"}
+        ):
+            raise ProductionConfigurationError(
+                "Production startup aborted: ADMIN_USERNAME cannot use the template placeholder."
             )
         if (
             not self.admin_default_password

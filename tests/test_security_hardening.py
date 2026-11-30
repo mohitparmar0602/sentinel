@@ -52,6 +52,7 @@ def test_production_startup_fails_without_admin_password(monkeypatch: pytest.Mon
         ("x9K!mQ7pL2vR8zT4wN6yB1cD3fG5hJ0s", DEV_DEFAULT_ADMIN_PASSWORD),
         ("x9K!mQ7pL2vR8zT4wN6yB1cD3fG5hJ0s", "Sentinel@2026!"),
         ("x9K!mQ7pL2vR8zT4wN6yB1cD3fG5hJ0s", "<REPLACE_WITH_LOCAL_ADMIN_PASSWORD>"),
+        ("<REPLACE_WITH_LOCAL_RANDOM_SECRET>", "UniqueProdAdmin!2026#Sec"),
         ("short", "UniqueProdAdmin!2026#Sec"),
     ],
 )
@@ -134,4 +135,16 @@ def test_no_credentials_rendered_in_production_login_screen(
     assert prod_secret not in rendered_text
     assert DEV_DEFAULT_ADMIN_PASSWORD not in rendered_text
     assert "Sentinel@2026" not in rendered_text
+    get_settings.cache_clear()
+
+
+def test_placeholder_admin_username_rejected_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", "x9K!mQ7pL2vR8zT4wN6yB1cD3fG5hJ0s")
+    monkeypatch.setenv("ADMIN_USERNAME", "<REPLACE_WITH_ADMIN_USERNAME>")
+    monkeypatch.setenv("ADMIN_DEFAULT_PASSWORD", "UniqueProdAdmin!2026#Sec")
+
+    with pytest.raises(ProductionConfigurationError, match="ADMIN_USERNAME"):
+        Settings()
     get_settings.cache_clear()
