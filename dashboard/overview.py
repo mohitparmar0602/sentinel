@@ -2,34 +2,161 @@
 
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from config.constants import CATEGORY_COLORS
+from config.constants import ATTACK_CATEGORIES, CATEGORY_COLORS
 from config.settings import get_settings
 from dashboard.components import render_kpi_card, render_page_header
 from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
 from src.database.repository import (
     get_dashboard_summary,
+    get_setting,
     list_alerts,
     list_devices,
     list_recent_flows,
 )
+from src.detection.explainer import qualify_detection_status
+
+
+def _build_timeline_figure(flows: list) -> px.bar:
+    """Aggregate flows into 1m/5m buckets or relative sequential replay windows (never sub-second decimals)."""
+    ordered = list(reversed(flows))
+    rows = []
+    for f in ordered:
+        if f.detection_status == "Unclassified Anomaly — Requires Investigation":
+            bucket_cls = "Unclassified Anomaly"
+        elif f.detection_status == "Uncertain Prediction":
+            bucket_cls = "Uncertain Prediction"
+        elif f.is_malicious:
+            bucket_cls = "Classified Attack"
+        else:
+            bucket_cls = "Normal Traffic"
+        rows.append({"Time": pd.Timestamp(f.timestamp), "Classification": bucket_cls})
+
+    df = pd.DataFrame(rows)
+    span_sec = (df["Time"].max() - df["Time"].min()).total_seconds() if len(df) > 1 else 0.0
+
+    if span_sec >= 300.0:
+        freq = "5min" if span_sec >= 3600.0 else "1min"
+        df["Bucket"] = df["Time"].dt.floor(freq).dt.strftime("%H:%M")
+        bucket_order = list(dict.fromkeys(df["Bucket"].tolist()))
+        x_title = f"UTC Time ({freq} buckets)"
+    else:
+        n = len(df)
+        target_buckets = min(8, max(1, math.ceil(n / 5)))
+        step = max(1, math.ceil(n / target_buckets))
+        labels = []
+        for idx in range(n):
+            b_idx = idx // step
+            lo = b_idx * step + 1
+            hi = min((b_idx + 1) * step, n)
+            labels.append(f"Flows {lo}-{hi}" if lo != hi else f"Flow {lo}")
+        df["Bucket"] = labels
+        bucket_order = list(dict.fromkeys(labels))
+        x_title = f"Replay Sequence ({n} flows, {span_sec:.0f}s window)"
+
+    grouped = df.groupby(["Bucket", "Classification"]).size().reset_index(name="Flows")
+    totals = df.groupby("Bucket").size().to_dict()
+    grouped["Bucket Total"] = grouped["Bucket"].map(totals)
+
+    fig = px.bar(
+        grouped,
+        x="Bucket",
+        y="Flows",
+        color="Classification",
+        barmode="stack",
+        category_orders={"Bucket": bucket_order},
+        hover_data={"Bucket Total": True},
+        color_discrete_map={
+            "Normal Traffic": "#10B981",
+            "Uncertain Prediction": "#64748B",
+            "Unclassified Anomaly": "#F59E0B",
+            "Classified Attack": "#EF4444",
+        },
+    )
+    fig.update_layout(
+        xaxis_title=x_title,
+        yaxis_title="Flows",
+        margin=dict(l=46, r=20, t=46, b=46),
+        legend=dict(orientation="h", yanchor="bottom", y=1.04, x=0.0, title_text=""),
+    )
+    fig.update_yaxes(dtick=max(1, math.ceil(max(totals.values(), default=1) / 5)))
+    return style_plotly_fig(fig, height=275)
+
+
+def _build_all_categories_figure(flows: list, alerts: list) -> tuple[px.bar, list[str]]:
+    """Display all 8 canonical categories (plus Unclassified Anomaly) with counts, %, and 0-count clarity."""
+    total_flows = max(len(flows), 1)
+    benign_count = sum(1 for f in flows if f.predicted_category == "Benign")
+    alert_cats = pd.Series([a.predicted_category for a in alerts]).value_counts().to_dict() if alerts else {}
+
+    rows = []
+    zero_cats: list[str] = []
+    for cat in ATTACK_CATEGORIES:
+        cnt = benign_count if cat == "Benign" else int(alert_cats.get(cat, 0))
+        pct = (cnt / total_flows) * 100.0
+        if cnt == 0:
+            zero_cats.append(cat)
+        rows.append(
+            {
+                "Category": cat,
+                "Count": cnt,
+                "Share": f"{cnt} ({pct:.1f}%)",
+                "Fill": CATEGORY_COLORS.get(cat, "#3B82F6") if cnt > 0 else "#CBD5E1",
+            }
+        )
+
+    unclass_cnt = int(alert_cats.get("Unclassified Anomaly", 0))
+    if unclass_cnt > 0:
+        rows.append(
+            {
+                "Category": "Unclassified Anomaly",
+                "Count": unclass_cnt,
+                "Share": f"{unclass_cnt} ({(unclass_cnt / total_flows) * 100.0:.1f}%)",
+                "Fill": CATEGORY_COLORS.get("Unclassified Anomaly", "#64748B"),
+            }
+        )
+
+    cat_df = pd.DataFrame(rows).iloc[::-1]
+    fig = px.bar(
+        cat_df,
+        x="Count",
+        y="Category",
+        orientation="h",
+        text="Share",
+        color="Category",
+        color_discrete_map={r["Category"]: r["Fill"] for r in rows},
+    )
+    max_c = max((r["Count"] for r in rows), default=1)
+    fig.update_traces(textposition="outside", cliponaxis=False)
+    styled_cat = style_plotly_fig(fig, height=310)
+    styled_cat.update_layout(
+        showlegend=False,
+        xaxis_title="Flows / Alerts",
+        yaxis_title="",
+        margin=dict(l=12, r=78, t=14, b=40),
+        xaxis=dict(range=[0, max(max_c * 1.38, 4)], automargin=True),
+        yaxis=dict(automargin=True),
+    )
+    return styled_cat, zero_cats
 
 
 def render_overview_page() -> None:
-    """Render overview KPIs, attack distribution, timeline, recent alerts, and suspicious devices."""
+    """Render overview KPIs, timeline, 8-category distribution, recent alerts, and suspicious assets."""
     settings = get_settings()
     mode_label = st.session_state.get("monitoring_mode", "Idle (Simulation Ready)")
-    badge_kind = "green" if "Live" in mode_label else ("cyan" if "Simulation" in mode_label else "blue")
+    badge_kind = "lime" if "Live" in mode_label else ("cyan" if "Simulation" in mode_label else "blue")
 
     render_page_header(
         "Security Operations Overview",
         "Real-time hybrid AI intrusion detection telemetry across monitored IoT devices",
         badge_text=f"Status: {mode_label}",
-        badge_kind="lime" if badge_kind == "green" else badge_kind,
+        badge_kind=badge_kind,
     )
 
     with get_db_session(settings.database_url) as session:
@@ -37,34 +164,46 @@ def render_overview_page() -> None:
         alerts = list_alerts(session, limit=250)
         devices = list_devices(session)
         flows = list_recent_flows(session, limit=300)
+        conf_thresh = float(
+            get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold))
+        )
 
-    c1, c2, c3, c4, c5 = st.columns(5)
-    with c1:
-        local_n = summary.get("local_iot_devices", 0) + summary.get("local_gateways", 0)
-        ext_n = summary.get("external_peers", 0)
-        render_kpi_card("Local IoT / Gateways", local_n, f"External peers: {ext_n}", "cyan")
-    with c2:
-        render_kpi_card("Traffic Flows", f"{summary['total_flows']:,}", f"Uncertain: {summary.get('uncertain_flows', 0)}", "blue")
-    with c3:
+    local_n = summary.get("local_iot_devices", 0) + summary.get("local_gateways", 0)
+    ext_n = summary.get("external_peers", 0)
+    r1_c1, r1_c2, r1_c3 = st.columns(3)
+    with r1_c1:
+        render_kpi_card("Local IoT / Gateways", local_n, "Private LAN segments", "cyan")
+    with r1_c2:
+        render_kpi_card("External Peers", ext_n, "Cloud / DNS / Unknown Peers", "blue")
+    with r1_c3:
         render_kpi_card(
-            "Confirmed Attacks",
+            "Traffic Flows",
+            f"{summary['total_flows']:,}",
+            f"Normal: {summary.get('benign_flows', 0)} · Uncertain: {summary.get('uncertain_flows', 0)}",
+            "green",
+        )
+
+    r2_c1, r2_c2, r2_c3 = st.columns(3)
+    with r2_c1:
+        render_kpi_card(
+            "AI-Classified Attacks",
             summary.get("classified_alerts", summary["total_alerts"]),
             f"Unclassified Anomalies: {summary.get('unclassified_anomalies', 0)}",
             "amber",
         )
-    with c4:
+    with r2_c2:
         render_kpi_card(
-            "Critical / High",
+            "Critical / High Alerts",
             summary["critical_high_alerts"],
-            "Requires triage",
+            "Open requiring analyst triage",
             "red" if summary["critical_high_alerts"] > 0 else "green",
         )
-    with c5:
+    with r2_c3:
         render_kpi_card(
-            "Isolated",
+            "Isolated Devices",
             summary["quarantined_devices"],
-            "Admin-approved",
-            "amber" if summary["quarantined_devices"] > 0 else "green",
+            "Admin-approved (Simulated)",
+            "lime" if summary["quarantined_devices"] > 0 else "green",
         )
 
     if settings.is_ephemeral_sqlite:
@@ -79,7 +218,9 @@ def render_overview_page() -> None:
             "No traffic flows have been ingested yet. Open **Live Network Monitoring** in the sidebar "
             "to replay a CICIoT2023 test sample batch, upload a flow CSV, or load a starter demo batch below."
         )
-        sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_mixed.csv"
+        sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_8class_balanced.csv"
+        if not sample_csv.exists():
+            sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_mixed.csv"
         if sample_csv.exists() and st.button("Load Demo Replay Batch (25 Flows)", type="primary"):
             from dashboard.network_monitor import _get_configured_engine
             from src.monitoring.traffic_replay import load_replay_batch
@@ -93,79 +234,45 @@ def render_overview_page() -> None:
             st.rerun()
         return
 
-    col_left, col_right = st.columns([1.45, 1.0])
+    st.subheader("Traffic Activity Timeline")
+    if flows:
+        st.plotly_chart(
+            _build_timeline_figure(flows),
+            use_container_width=True,
+            config={"displayModeBar": False},
+        )
 
-    with col_left:
-        st.subheader("Traffic Activity Timeline")
-        if flows:
-            flow_df = pd.DataFrame(
-                [
-                    {
-                        "Time": f.timestamp,
-                        "Classification": (
-                            "Unclassified Anomaly"
-                            if f.detection_status == "Unclassified Anomaly — Requires Investigation"
-                            else ("Classified Attack" if f.is_malicious else "Benign / Uncertain")
-                        ),
-                        "Packet Rate": f.packet_rate,
-                    }
-                    for f in reversed(flows)
-                ]
-            )
-            flow_df["Bucket"] = pd.to_datetime(flow_df["Time"]).dt.floor("s")
-            grouped = (
-                flow_df.groupby(["Bucket", "Classification"])
-                .size()
-                .reset_index(name="Flows")
-            )
-            fig_tl = px.area(
-                grouped,
-                x="Bucket",
-                y="Flows",
-                color="Classification",
-                color_discrete_map={
-                    "Benign / Uncertain": "#10B981",
-                    "Unclassified Anomaly": "#F59E0B",
-                    "Classified Attack": "#EF4444",
-                },
-            )
-            fig_tl.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.20, title_text=""))
-            st.plotly_chart(style_plotly_fig(fig_tl, height=320), use_container_width=True)
+    st.subheader("8-Class Traffic & Attack Categories")
+    fig_cat, zero_cats = _build_all_categories_figure(flows, alerts)
+    st.plotly_chart(
+        fig_cat,
+        use_container_width=True,
+        config={"displayModeBar": False},
+    )
+    if zero_cats:
+        st.caption("Zero detections in current window: " + ", ".join(zero_cats))
 
-    with col_right:
-        st.subheader("Attack Categories")
-        if alerts:
-            cat_df = pd.DataFrame(
-                [{"Category": a.predicted_category} for a in alerts]
-            )
-            counts = cat_df["Category"].value_counts().reset_index()
-            counts.columns = ["Category", "Count"]
-            fig_pie = px.pie(
-                counts,
-                names="Category",
-                values="Count",
-                hole=0.58,
-                color="Category",
-                color_discrete_map=CATEGORY_COLORS,
-            )
-            fig_pie.update_traces(textposition="inside", textinfo="percent")
-            fig_pie.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.12))
-            st.plotly_chart(style_plotly_fig(fig_pie, height=320), use_container_width=True)
-        else:
-            st.success("All analysed flows are currently Benign.")
-
-    col_alerts, col_devices = st.columns([1.4, 1.0])
+    col_alerts, col_devices = st.columns([1.45, 1.0])
 
     with col_alerts:
-        st.subheader("Recently Generated Alerts")
+        st.subheader("Recent Alerts (Probabilistic)")
         if alerts:
             recent_rows = [
                 {
                     "Alert ID": a.alert_uid,
                     "Category": a.predicted_category,
+                    "Assessment": (
+                        "Unclassified Anom."
+                        if "Unclassified" in (a.detection_status or "")
+                        else (
+                            "Subtype Uncertain"
+                            if qualify_detection_status(a.detection_status, a.model_confidence, conf_thresh)
+                            == "Attack likely — subtype uncertain"
+                            else "Classified"
+                        )
+                    ),
                     "Atk Prob.": f"{float(getattr(a, 'attack_probability', 0.0)):.0%}",
                     "Cls Conf.": f"{a.model_confidence:.0%}",
-                    "Anomaly": f"{a.anomaly_score:.2f}",
                     "Severity": a.severity,
                     "Status": a.status,
                 }

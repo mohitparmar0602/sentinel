@@ -39,6 +39,15 @@ def inject_global_styles() -> None:
             color: {INK} !important;
         }}
 
+        .stMainBlockContainer,
+        div[data-testid="stAppViewBlockContainer"],
+        .block-container {{
+            max-width: 100% !important;
+            padding-left: 1.6rem !important;
+            padding-right: 1.6rem !important;
+            padding-top: 2.2rem !important;
+        }}
+
         /* Transparent frosted glass top toolbar */
         header[data-testid="stHeader"] {{
             background: rgba(246, 247, 249, 0.72) !important;
@@ -189,18 +198,18 @@ def inject_global_styles() -> None:
             overflow: hidden;
         }}
 
-        .kpi-card.lime {{ border-top-color: {LIME}; }}
+        .kpi-card.lime {{ border-top-color: {LIME}; border-top-width: 4px; background: rgba(249, 253, 224, 0.85); }}
         .kpi-card.green {{ border-top-color: #059669; }}
         .kpi-card.amber {{ border-top-color: #D97706; }}
-        .kpi-card.red {{ border-top-color: #DC2626; }}
-        .kpi-card.cyan {{ border-top-color: {SLATE}; }}
-        .kpi-card.blue {{ border-top-color: {INK}; }}
+        .kpi-card.red {{ border-top-color: #DC2626; border-top-width: 4px; background: rgba(254, 242, 242, 0.88); }}
+        .kpi-card.cyan {{ border-top-color: #0891B2; }}
+        .kpi-card.blue {{ border-top-color: #2563EB; }}
 
         .kpi-label {{
-            font-size: 0.66rem;
-            font-weight: 600;
+            font-size: 0.68rem;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.02em;
+            letter-spacing: 0.03em;
             color: {SLATE};
             word-break: normal;
             hyphens: none;
@@ -209,11 +218,12 @@ def inject_global_styles() -> None:
         }}
 
         .kpi-value {{
-            font-size: clamp(1.05rem, 1.45vw, 1.45rem);
-            font-weight: 700;
+            font-size: clamp(1.15rem, 1.55vw, 1.55rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
             color: {INK};
-            margin: 6px 0 3px 0;
-            line-height: 1.15;
+            margin: 6px 0 4px 0;
+            line-height: 1.12;
             white-space: normal;
             word-break: normal;
             overflow-wrap: break-word;

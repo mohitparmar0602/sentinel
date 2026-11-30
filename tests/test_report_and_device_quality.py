@@ -218,3 +218,24 @@ def test_three_ciciot2023_replay_demonstrations(tmp_path: Path) -> None:
         pdf3 = export_security_pdf(s3, filename="demo3_attack_report.pdf")
         assert pdf3.exists() and pdf3.stat().st_size > 2000
         pdf3.unlink(missing_ok=True)
+
+
+def test_subtype_uncertain_qualification_and_8class_sample() -> None:
+    from config.constants import ATTACK_CATEGORIES
+    from src.detection.explainer import qualify_detection_status
+
+    assert (
+        qualify_detection_status("Classified Attack", 0.22, confidence_threshold=0.60)
+        == "Attack likely — subtype uncertain"
+    )
+    assert (
+        qualify_detection_status("Classified Attack", 0.78, confidence_threshold=0.60)
+        == "Classified Attack"
+    )
+    assert (
+        qualify_detection_status("Unclassified Anomaly — Requires Investigation", 0.90, 0.60)
+        == "Unclassified Anomaly — Requires Investigation"
+    )
+
+    bal = pd.read_csv("data/samples/ciciot2023_test_replay_8class_balanced.csv")
+    assert set(bal.head(25)["attack_category"].unique()) == set(ATTACK_CATEGORIES)

@@ -39,7 +39,7 @@ def render_reports_page() -> None:
     with c1:
         render_kpi_card("Total Recorded Alerts", summary["total_alerts"], "All severities", "blue")
     with c2:
-        render_kpi_card("Classified Attacks", summary.get("classified_alerts", 0), f"Unclassified Anomalies: {summary.get('unclassified_anomalies', 0)}", "cyan")
+        render_kpi_card("AI-Classified Attacks", summary.get("classified_alerts", 0), f"Unclassified Anomalies: {summary.get('unclassified_anomalies', 0)}", "cyan")
     with c3:
         render_kpi_card("Confirmed Incidents", confirmed_count, "Analyst verified", "red")
     with c4:

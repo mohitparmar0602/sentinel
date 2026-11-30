@@ -290,6 +290,7 @@ class HybridDetectionEngine:
                 shap_items=shap_items,
                 baseline_deviations=baseline_deviations,
                 attack_probability=attack_prob,
+                confidence_threshold=self.confidence_threshold,
             )
 
             results.append(

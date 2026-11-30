@@ -13,7 +13,8 @@ from config.settings import get_settings
 from dashboard.components import render_page_header, severity_badge
 from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
-from src.database.repository import get_alert_by_id, list_alerts
+from src.database.repository import get_alert_by_id, get_setting, list_alerts
+from src.detection.explainer import qualify_detection_status
 from src.services.alert_service import apply_analyst_decision
 from src.services.device_service import request_device_containment
 
@@ -47,12 +48,21 @@ def render_investigations_page() -> None:
             return
         device = alert.device
         investigations = list(alert.investigations)
+        conf_thresh = float(
+            get_setting(session, "classifier_confidence_threshold", str(settings.classifier_confidence_threshold))
+        )
 
     col_info, col_xai = st.columns([1.15, 1.0])
 
     with col_info:
+        qualified_status = qualify_detection_status(alert.detection_status, alert.model_confidence, conf_thresh)
         is_unclassified = "Unclassified" in (alert.detection_status or "")
-        badge_note = "UNCLASSIFIED ANOMALY" if is_unclassified else "CONFIRMED CLASSIFICATION"
+        is_subtype_uncertain = qualified_status == "Attack likely — subtype uncertain"
+        badge_note = (
+            "UNCLASSIFIED ANOMALY"
+            if is_unclassified
+            else ("ATTACK LIKELY — SUBTYPE UNCERTAIN" if is_subtype_uncertain else "AI-CLASSIFIED ATTACK")
+        )
         st.markdown(
             f"""
             <div class="panel-box">
@@ -60,7 +70,7 @@ def render_investigations_page() -> None:
                     <strong style="font-size:1.1rem;">{alert.alert_uid} — {alert.predicted_category}</strong>
                     {severity_badge(alert.severity)}
                 </div>
-                <div style="margin-top:4px;font-size:0.82rem;color:#5E6875;"><strong>{badge_note}:</strong> {alert.detection_status}</div>
+                <div style="margin-top:4px;font-size:0.82rem;color:#5E6875;"><strong>{badge_note}:</strong> {qualified_status}</div>
                 <hr style="border-color:rgba(13,15,18,0.10);margin:10px 0;"/>
                 <strong>Affected Device:</strong> {device.device_name if device else alert.source_ip}
                 (<span class="mono">{alert.source_ip}:{alert.source_port}</span>)<br/>

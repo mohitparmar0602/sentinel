@@ -110,6 +110,17 @@ class FlowExplainer:
         return explanations
 
 
+def qualify_detection_status(
+    detection_status: str,
+    model_confidence: float,
+    confidence_threshold: float = 0.60,
+) -> str:
+    """Qualify high-attack-prob detections whose single-class confidence falls below threshold."""
+    if detection_status == "Classified Attack" and float(model_confidence) < float(confidence_threshold):
+        return "Attack likely — subtype uncertain"
+    return detection_status
+
+
 def build_human_evidence(
     predicted_category: str,
     detection_status: str,
@@ -120,6 +131,7 @@ def build_human_evidence(
     shap_items: List[Dict[str, Any]],
     baseline_deviations: List[str] | None = None,
     attack_probability: float | None = None,
+    confidence_threshold: float = 0.60,
 ) -> str:
     """Create a plain-English security explanation that treats model output as probabilistic evidence."""
     top_feats = ", ".join(
@@ -151,11 +163,18 @@ def build_human_evidence(
             f"Traffic aligns with Benign baseline ({confidence * 100:.1f}% Benign probability, "
             f"anomaly score {anomaly_score:.2f}, status: {anomaly_status})."
         )
+    elif confidence < confidence_threshold:
+        parts.append(
+            f"Attack likely — subtype uncertain (top lean: {predicted_category} at "
+            f"{confidence * 100:.1f}% class confidence < {confidence_threshold * 100:.0f}% threshold; "
+            f"{atk_note}anomaly score {anomaly_score:.2f}). "
+            "Do not treat the predicted subtype as confirmed without analyst verification."
+        )
     else:
         parts.append(
-            f"Classified Attack ({predicted_category}): {atk_note}"
+            f"AI-Classified Attack ({predicted_category}): {atk_note}"
             f"predicted-class confidence {confidence * 100:.1f}% "
-            "(probabilistic estimate; requires analyst verification before confirming incident)."
+            "(probabilistic estimate; requires analyst verification before marking Confirmed)."
         )
 
     if baseline_deviations:
