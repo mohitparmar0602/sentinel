@@ -1,12 +1,39 @@
 # Deployment Guide — IoT Sentinel AI
 
-IoT Sentinel AI ships with pre-trained inference artifacts (`models/random_forest/model.joblib`, `models/xgboost/model.json`, `models/isolation_forest/model.joblib`, `models/preprocessing/preprocessing_pipeline.joblib`, `models/hybrid/hybrid_config.json`) and test-split replay samples (`data/samples/`), so cloud deployments boot directly into the SOC dashboard without downloading raw CICIoT2023 datasets or retraining.
+IoT Sentinel AI ships with frozen inference artifacts (`models/random_forest/model.joblib`, `models/xgboost/model.json`, `models/isolation_forest/model.joblib`, `models/preprocessing/preprocessing_pipeline.joblib`, `models/hybrid/hybrid_config.json`) and test-split replay samples (`data/samples/`), so cloud deployments boot directly into the SOC dashboard without downloading raw CICIoT2023 datasets or retraining.
+
+## Architecture Notes for Cloud Hosting
+
+### A. Database Persistence (Demo SQLite vs External Database)
+- **Default Demo SQLite (`sqlite:///.../iot_sentinel.db`):** Intended for local runs and college demonstrations. Streamlit Community Cloud uses ephemeral container storage — local SQLite data can reset on redeploy or after the platform's 12-hour inactivity hibernation. The sidebar and Overview page clearly label this mode as **Demo SQLite (Ephemeral)**.
+- **External Persistent Database:** Set `DATABASE_URL` in `.streamlit/secrets.toml` / App Secrets (e.g., PostgreSQL from Supabase, Neon, or Render; install `psycopg2-binary` if using Postgres) so alerts, devices, investigations, and audit logs persist across restarts.
+
+### B. Live Network Capture vs Dataset Replay
+- A cloud-hosted dashboard runs in a remote container and **cannot sniff network interfaces on your personal laptop**.
+- **Public Cloud Demo:** Use **Dataset Simulation Mode (CICIoT2023 Replay)** or **CSV Upload Analysis** on *Live Network Monitoring* (or click **Load Demo Replay Batch** on the *Overview Dashboard*).
+- **Local Live Capture & Remote Collector (`scripts/local_collector.py`):** Run the collector locally on an authorised network host with Scapy + Npcap/libpcap:
+  ```powershell
+  # List active interfaces
+  python -m scripts.local_collector --list-interfaces
+
+  # Capture header-only metadata and push directly to a shared external DB URL
+  python -m scripts.local_collector --interface "Wi-Fi" --packet-count 60 --database-url "$env:DATABASE_URL"
+
+  # Or export a sanitized header-only CSV to upload in the Cloud UI
+  python -m scripts.local_collector --interface "Wi-Fi" --packet-count 60 --export-csv exports/local_capture_flows.csv
+  ```
+
+### C. Memory Footprint & Hibernation
+- The live Streamlit runtime caches `HybridDetectionEngine` (XGBoost, Random Forest, Isolation Forest, preprocessing pipeline) via `@st.cache_resource` and **never loads** raw CICIoT2023 CSVs or `*.parquet` splits into app memory (~355 MB RSS profiled locally with SHAP enabled, vs ~665 MB during offline batch training/evaluation).
+- Free Streamlit Community Cloud apps hibernate after ~12 hours of inactivity; cold boot restores cleanly from the cached model artifacts in `models/`.
+
+---
 
 ## Option 1: Streamlit Community Cloud (Free Hosting)
 
-1. Push the repository to GitHub (raw datasets and `.parquet` files remain excluded by `.gitignore`, while the ~12 MB production model artifacts and sample replay CSVs are included).
+1. Push the verified repository to GitHub (`main` branch).
 2. Open [share.streamlit.io](https://share.streamlit.io/) and create a new app:
-   - **Repository:** `<your-github-username>/<your-repo>`
+   - **Repository:** `mohitparmar0602/sentinel`
    - **Branch:** `main`
    - **Main file path:** `app.py`
 3. Under **App Settings → Secrets**, configure production credentials (do not use development defaults in public deployments):
@@ -15,16 +42,16 @@ IoT Sentinel AI ships with pre-trained inference artifacts (`models/random_fores
    SECRET_KEY = "replace-with-strong-random-secret"
    ADMIN_USERNAME = "admin"
    ADMIN_DEFAULT_PASSWORD = "replace-with-strong-password"
+   # Optional for persistent cloud DB:
+   # DATABASE_URL = "postgresql://user:pass@host:5432/dbname"
    ```
-4. Deploy. All Simulation Mode replays, CSV upload analysis, SHAP explanations, SQLite incident triage, and PDF/CSV exports run out of the box.
-
-> **Note on Live Packet Capture in Cloud Hosting:** Managed cloud containers restrict raw socket capture (`Npcap`/`libpcap`). In cloud deployments, use **Dataset Simulation Mode** or **Authorised CSV Upload** on the *Live Network Monitoring* page; run locally with administrator privileges when using *Authorised Live Interface Capture*.
+4. Deploy and run through the post-deployment acceptance checks (verify SHA-256 checksums on *AI Model Insights*, visit all 9 pages, run a CICIoT2023 replay, test investigation & CSV/PDF downloads, verify authentication & audit logs).
 
 ## Option 2: Hugging Face Spaces (Docker) / Local Container
 
-1. Create a new **Docker** Space on Hugging Face Spaces and push this repository (including `Dockerfile`).
+1. Create a **Docker** Space on Hugging Face Spaces and push this repository (including `Dockerfile`).
 2. Set `PORT=7860`, `APP_ENV=production`, `ADMIN_DEFAULT_PASSWORD`, and `SECRET_KEY` in the Space's **Variables and Secrets**.
-3. Local Docker check:
+3. Local Docker verification:
    ```bash
    docker build -t iot-sentinel-ai .
    docker run -p 8501:8501 -e APP_ENV=production -e ADMIN_DEFAULT_PASSWORD=YourStrongPassword! iot-sentinel-ai

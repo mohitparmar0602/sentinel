@@ -12,6 +12,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _cfg(key: str, default: str = "") -> str:
+    """Read configuration from environment variables first, falling back to Streamlit secrets."""
+    val = os.getenv(key)
+    if val is not None and val != "":
+        return val
+    try:
+        import streamlit as st
+
+        if key in st.secrets:
+            return str(st.secrets[key])
+    except Exception:
+        pass
+    return default
+
+
+def _detect_cloud_hosted() -> bool:
+    """Detect managed cloud container environments (Streamlit Community Cloud, HF Spaces, etc.)."""
+    return bool(
+        os.getenv("STREAMLIT_SHARING_MODE")
+        or os.getenv("SPACE_ID")
+        or os.getenv("IOT_SENTINEL_CLOUD")
+        or Path("/mount/src").exists()
+    )
+
+
 @dataclass(frozen=True)
 class Settings:
     """Central configuration for paths, database, detection thresholds, and security."""
@@ -28,30 +53,35 @@ class Settings:
     preprocessing_dir: Path = BASE_DIR / "models" / "preprocessing"
     exports_dir: Path = BASE_DIR / "exports"
 
-    app_name: str = os.getenv("APP_NAME", "IoT Sentinel AI")
-    app_env: str = os.getenv("APP_ENV", "development")
-    database_url: str = os.getenv(
+    app_name: str = _cfg("APP_NAME", "IoT Sentinel AI")
+    app_env: str = _cfg("APP_ENV", "development")
+    database_url: str = _cfg(
         "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'data' / 'iot_sentinel.db').as_posix()}"
     )
-    secret_key: str = os.getenv("SECRET_KEY", "dev-only-secret-change-in-prod")
-    admin_username: str = os.getenv("ADMIN_USERNAME", "admin")
-    admin_default_password: str = os.getenv("ADMIN_DEFAULT_PASSWORD", "Sentinel@2026!")
-    log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    secret_key: str = _cfg("SECRET_KEY", "dev-only-secret-change-in-prod")
+    admin_username: str = _cfg("ADMIN_USERNAME", "admin")
+    admin_default_password: str = _cfg("ADMIN_DEFAULT_PASSWORD", "Sentinel@2026!")
+    log_level: str = _cfg("LOG_LEVEL", "INFO")
+    is_cloud_hosted: bool = _detect_cloud_hosted()
+
+    @property
+    def is_ephemeral_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
 
     classifier_confidence_threshold: float = float(
-        os.getenv("CLASSIFIER_CONFIDENCE_THRESHOLD", "0.60")
+        _cfg("CLASSIFIER_CONFIDENCE_THRESHOLD", "0.60")
     )
     attack_probability_gate: float = float(
-        os.getenv("ATTACK_PROBABILITY_GATE", "0.85")
+        _cfg("ATTACK_PROBABILITY_GATE", "0.85")
     )
     anomaly_score_threshold: float = float(
-        os.getenv("ANOMALY_SCORE_THRESHOLD", "0.80")
+        _cfg("ANOMALY_SCORE_THRESHOLD", "0.80")
     )
     hybrid_critical_threshold: float = float(
-        os.getenv("HYBRID_CRITICAL_THRESHOLD", "0.80")
+        _cfg("HYBRID_CRITICAL_THRESHOLD", "0.80")
     )
-    default_capture_interface: str = os.getenv("DEFAULT_CAPTURE_INTERFACE", "")
-    simulation_batch_size: int = int(os.getenv("SIMULATION_BATCH_SIZE", "25"))
+    default_capture_interface: str = _cfg("DEFAULT_CAPTURE_INTERFACE", "")
+    simulation_batch_size: int = int(_cfg("SIMULATION_BATCH_SIZE", "25"))
 
     def ensure_directories(self) -> None:
         """Create required runtime directories if they do not exist."""

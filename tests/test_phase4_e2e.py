@@ -220,3 +220,32 @@ def test_artifact_sha256_integrity_matches_reports() -> None:
     assert perf["model_versions"]["random_forest"] == hyb["model_versions"]["random_forest"]
     assert perf["model_versions"]["xgboost"] == hyb["model_versions"]["xgboost"]
     assert perf["model_versions"]["isolation_forest"] == hyb["model_versions"]["isolation_forest"]
+
+
+def test_cloud_settings_and_local_collector_pipeline(tmp_path: Path, monkeypatch) -> None:
+    from scripts.local_collector import run_local_collector
+    from src.monitoring.packet_capture import LiveCaptureResult
+
+    settings = get_settings()
+    assert isinstance(settings.is_ephemeral_sqlite, bool)
+
+    sample = pd.read_csv("data/samples/ciciot2023_test_replay_mixed.csv", nrows=5)
+    monkeypatch.setattr(
+        "scripts.local_collector.capture_live_flows",
+        lambda interface, packet_count=60, timeout_sec=8: LiveCaptureResult(
+            interface=interface, packets_captured=12, flows_df=sample
+        ),
+    )
+
+    out_csv = tmp_path / "collector_export.csv"
+    rc_csv = run_local_collector(interface="eth0", packet_count=12, export_csv=out_csv)
+    assert rc_csv == 0 and out_csv.exists() and len(pd.read_csv(out_csv)) == 5
+
+    db_url = f"sqlite:///{(tmp_path / 'collector.db').as_posix()}"
+    rc_db = run_local_collector(interface="eth0", packet_count=12, database_url=db_url)
+    assert rc_db == 0
+    with get_db_session(db_url) as session:
+        dash = get_dashboard_summary(session)
+        assert dash["total_flows"] == 5
+        logs = get_recent_audit_logs(session, limit=10)
+        assert any(lg.action == "REMOTE_COLLECTOR_BATCH_INGESTED" for lg in logs)

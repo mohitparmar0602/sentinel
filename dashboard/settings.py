@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
+import psutil
 import streamlit as st
 
 from config.settings import get_settings
@@ -77,13 +79,21 @@ def render_settings_page() -> None:
         st.subheader("Administrator & Platform Status")
         db_file = Path(settings.data_dir / "iot_sentinel.db")
         db_size_kb = (db_file.stat().st_size / 1024.0) if db_file.exists() else 0.0
+        proc_rss_mb = psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)
+        db_mode = (
+            f"Demo SQLite ({db_size_kb:.1f} KB — Ephemeral on Cloud)"
+            if settings.is_ephemeral_sqlite
+            else "External Persistent Database"
+        )
+        host_mode = "Cloud Container" if settings.is_cloud_hosted else "Local Host"
         st.markdown(
             f"""
             <div class="panel-box">
                 <strong>Signed-in Administrator:</strong> {admin_user}<br/>
                 <strong>Role:</strong> {admin_role}<br/>
-                <strong>Environment:</strong> {settings.app_env}<br/>
-                <strong>Database Backend:</strong> SQLite ({db_size_kb:.1f} KB)<br/>
+                <strong>Environment / Runtime:</strong> {settings.app_env} ({host_mode})<br/>
+                <strong>Database Backend:</strong> {db_mode}<br/>
+                <strong>Process Memory (RSS):</strong> {proc_rss_mb:.1f} MB (`st.cache_resource` active)<br/>
                 <strong>Models Directory:</strong> <span class="mono">{settings.models_dir.name}/</span>
             </div>
             """,

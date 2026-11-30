@@ -65,11 +65,30 @@ def render_overview_page() -> None:
             "amber" if summary["quarantined_devices"] > 0 else "green",
         )
 
+    if settings.is_ephemeral_sqlite:
+        st.caption(
+            "**Storage Notice (Demo SQLite):** Local SQLite persistence is intended for local/college demonstrations "
+            "and may reset across cloud restarts or 12-hour hibernation. Set an external `DATABASE_URL` (PostgreSQL) "
+            "for persistent production alert history."
+        )
+
     if summary["total_flows"] == 0:
         st.info(
             "No traffic flows have been ingested yet. Open **Live Network Monitoring** in the sidebar "
-            "to replay a CICIoT2023 test sample batch or run an authorised local capture."
+            "to replay a CICIoT2023 test sample batch, upload a flow CSV, or load a starter demo batch below."
         )
+        sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_mixed.csv"
+        if sample_csv.exists() and st.button("Load Demo Replay Batch (25 Flows)", type="primary"):
+            from dashboard.network_monitor import _get_configured_engine
+            from src.monitoring.traffic_replay import load_replay_batch
+            from src.services.alert_service import process_flow_batch
+
+            batch_df, _ = load_replay_batch(sample_csv, offset=0, batch_size=25)
+            engine = _get_configured_engine()
+            with get_db_session(settings.database_url) as session:
+                process_flow_batch(session, batch_df, engine, source_mode="simulation")
+            st.session_state["monitoring_mode"] = "Simulation Mode (CICIoT2023 Demo)"
+            st.rerun()
         return
 
     col_left, col_right = st.columns([1.45, 1.0])

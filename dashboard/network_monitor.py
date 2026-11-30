@@ -165,6 +165,13 @@ def render_network_monitor_page() -> None:
 
     with tab_live:
         cap_ok, cap_msg = get_capture_capability_status()
+        if settings.is_cloud_hosted:
+            st.warning(
+                "**Cloud Hosting Live Capture Notice:** A remote cloud container cannot sniff your personal "
+                "laptop's local network interface. Use **Dataset Simulation / CSV Upload Mode** in the cloud demo, "
+                "or run `python scripts/local_collector.py --interface <NIC>` locally on an authorised network to push "
+                "header-only telemetry into a shared external `DATABASE_URL` or export a sanitized CSV."
+            )
         st.info(
             "**Authorised Live Capture:** Collects packet header metadata (IPs, ports, protocol, packet/byte counts, "
             f"TCP flags, inter-arrival timing) from an explicitly selected interface. Packet payloads are never stored.\n\n{cap_msg}"
