@@ -14,6 +14,7 @@ from dashboard.components import render_page_header
 from src.database.connection import get_db_session
 from src.database.repository import get_setting, set_setting
 from src.security.audit_logger import get_recent_audit_logs, log_audit_event
+from src.services.report_service import format_report_timestamps
 
 
 def render_settings_page() -> None:
@@ -81,7 +82,7 @@ def render_settings_page() -> None:
         db_size_kb = (db_file.stat().st_size / 1024.0) if db_file.exists() else 0.0
         proc_rss_mb = psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)
         db_mode = (
-            f"Demo SQLite ({db_size_kb:.1f} KB — Ephemeral on Cloud)"
+            f"Local SQLite ({db_size_kb:.1f} KB — Ephemeral on Cloud)"
             if settings.is_ephemeral_sqlite
             else "External Persistent Database"
         )
@@ -106,11 +107,13 @@ def render_settings_page() -> None:
         logs = get_recent_audit_logs(session, limit=100)
 
     if logs:
+        tz_name = getattr(settings, "app_timezone", "Asia/Kolkata")
+        tz_abbr = format_report_timestamps(timezone_name=tz_name)["tz_abbr"]
         st.dataframe(
             pd.DataFrame(
                 [
                     {
-                        "Timestamp (UTC)": lg.timestamp.strftime("%Y-%m-%d %H:%M:%S") if lg.timestamp else "",
+                        f"Timestamp ({tz_abbr})": format_report_timestamps(lg.timestamp, tz_name)["local_iso"] if lg.timestamp else "",
                         "Actor": lg.actor,
                         "Action": lg.action,
                         "Target": f"{lg.target_type}:{lg.target_id}",

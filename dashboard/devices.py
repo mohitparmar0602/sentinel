@@ -15,6 +15,7 @@ from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
 from src.database.repository import list_alerts, list_devices, list_recent_flows
 from src.services.device_service import LOCAL_ASSET_ROLES, build_network_topology, request_device_containment
+from src.services.report_service import format_report_timestamps
 
 
 def _render_topology_chart(graph: nx.Graph) -> go.Figure:
@@ -133,6 +134,8 @@ def render_devices_page() -> None:
     st.plotly_chart(_render_topology_chart(graph), use_container_width=True)
 
     st.subheader("Registered Network Assets & Peers")
+    tz_name = getattr(settings, "app_timezone", "Asia/Kolkata")
+    tz_abbr = format_report_timestamps(timezone_name=tz_name)["tz_abbr"]
     table_rows = [
         {
             "ID": d.id,
@@ -142,8 +145,8 @@ def render_devices_page() -> None:
             "Asset Role": d.device_category,
             "Protocols": d.protocol,
             "Observed Services": ", ".join(json.loads(d.observed_services or "[]")) or "—",
-            "First Seen": d.first_seen.strftime("%Y-%m-%d %H:%M") if d.first_seen else "",
-            "Last Seen": d.last_seen.strftime("%Y-%m-%d %H:%M") if d.last_seen else "",
+            f"First Seen ({tz_abbr})": format_report_timestamps(d.first_seen, tz_name)["local_iso"] if d.first_seen else "",
+            f"Last Seen ({tz_abbr})": format_report_timestamps(d.last_seen, tz_name)["local_iso"] if d.last_seen else "",
             "Flows": d.total_flows,
             "Alerts": d.alert_count,
             "Risk State": d.risk_state,
@@ -210,7 +213,7 @@ def render_devices_page() -> None:
                 pd.DataFrame(
                     [
                         {
-                            "Time": f.timestamp.strftime("%H:%M:%S") if f.timestamp else "",
+                            f"Time ({tz_abbr})": format_report_timestamps(f.timestamp, tz_name)["local_iso"] if f.timestamp else "",
                             "Dst IP": f.destination_ip,
                             "Dst Port": f.destination_port,
                             "Proto": f.protocol,

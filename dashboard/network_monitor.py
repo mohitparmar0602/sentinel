@@ -20,6 +20,7 @@ from src.database.repository import (
     list_recent_flows,
 )
 from src.detection.explainer import qualify_detection_status
+from src.services.report_service import format_report_timestamps
 from src.detection.hybrid_engine import HybridDetectionEngine
 from src.monitoring.packet_capture import (
     capture_live_flows,
@@ -102,7 +103,7 @@ def render_network_monitor_page() -> None:
             replace_telemetry = st.checkbox(
                 "Replace existing stored telemetry",
                 value=False,
-                help="Clears previously saved demo flows, alerts, and devices before analysing this batch so Overview and Reports reflect only this run.",
+                help="Clears previously saved flows, alerts, and devices before analysing this batch so Overview and Reports reflect only this run.",
             )
 
         btn_col1, btn_col2, btn_col3 = st.columns(3)
@@ -208,7 +209,7 @@ def render_network_monitor_page() -> None:
         if settings.is_cloud_hosted:
             st.warning(
                 "**Cloud Hosting Live Capture Notice:** A remote cloud container cannot sniff your personal "
-                "laptop's local network interface. Use **Dataset Simulation / CSV Upload Mode** in the cloud demo, "
+                "laptop's local network interface. Use **Dataset Simulation / CSV Upload Mode** in the cloud deployment, "
                 "or run `python scripts/local_collector.py --interface <NIC>` locally on an authorised network to push "
                 "header-only telemetry into a shared external `DATABASE_URL` or export a sanitized CSV."
             )
@@ -276,9 +277,13 @@ def render_network_monitor_page() -> None:
         st.caption("No traffic flows recorded yet.")
         return
 
+    tz_name = getattr(settings, "app_timezone", "Asia/Kolkata")
+    tz_abbr = format_report_timestamps(timezone_name=tz_name)["tz_abbr"]
+    time_col = f"Time ({tz_abbr})"
+
     flow_rows = [
         {
-            "Time (UTC)": f.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC") if f.timestamp else "",
+            time_col: format_report_timestamps(f.timestamp, tz_name)["local_iso"] if f.timestamp else "",
             "Mode": f.source_mode,
             "Source IP": f.source_ip,
             "Src Port": f.source_port,
@@ -326,7 +331,7 @@ def render_network_monitor_page() -> None:
         log_y=True,
         hover_data={
             "Flow #": True,
-            "Time (UTC)": True,
+            time_col: True,
             "Pkt Rate (/s)": ":,.1f",
             "Log Pkt Rate (/s)": False,
             "Detection Status": True,

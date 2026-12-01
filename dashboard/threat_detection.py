@@ -15,6 +15,7 @@ from dashboard.styles import style_plotly_fig
 from src.database.connection import get_db_session
 from src.database.repository import get_setting, list_alerts, list_devices
 from src.detection.explainer import qualify_detection_status
+from src.services.report_service import format_report_timestamps
 
 
 def render_threat_detection_page() -> None:
@@ -149,7 +150,7 @@ def render_threat_detection_page() -> None:
                 <hr style="border-color:rgba(13,15,18,0.10);margin:8px 0;"/>
                 <strong>Affected Device:</strong> {device_map.get(sel.device_id, sel.source_ip)} &nbsp;|&nbsp;
                 <strong>Flow Endpoints:</strong> <span class="mono">{sel.source_ip}:{sel.source_port} -> {sel.destination_ip}:{sel.destination_port}</span> ({sel.protocol})<br/>
-                <strong>Detection Timestamp (UTC):</strong> {sel.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') if sel.timestamp else ''} &nbsp;|&nbsp;
+                <strong>Detection Timestamp ({format_report_timestamps(timezone_name=getattr(settings, 'app_timezone', 'Asia/Kolkata'))['tz_abbr']}):</strong> {format_report_timestamps(sel.timestamp, getattr(settings, 'app_timezone', 'Asia/Kolkata'))['local_iso'] if sel.timestamp else ''} ({format_report_timestamps(sel.timestamp, getattr(settings, 'app_timezone', 'Asia/Kolkata'))['utc_iso'] if sel.timestamp else ''}) &nbsp;|&nbsp;
                 <strong>Status:</strong> <strong>{sel.status}</strong><br/>
                 <strong>Combined Attack Probability:</strong> {atk_prob:.1%} &nbsp;|&nbsp;
                 <strong>Class Confidence:</strong> {sel.model_confidence:.1%} &nbsp;|&nbsp;

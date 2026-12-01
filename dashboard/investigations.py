@@ -17,6 +17,7 @@ from src.database.repository import get_alert_by_id, get_setting, list_alerts
 from src.detection.explainer import qualify_detection_status
 from src.services.alert_service import apply_analyst_decision
 from src.services.device_service import request_device_containment
+from src.services.report_service import format_report_timestamps
 
 
 def render_investigations_page() -> None:
@@ -75,7 +76,7 @@ def render_investigations_page() -> None:
                 <strong>Affected Device:</strong> {device.device_name if device else alert.source_ip}
                 (<span class="mono">{alert.source_ip}:{alert.source_port}</span>)<br/>
                 <strong>Destination:</strong> <span class="mono">{alert.destination_ip}:{alert.destination_port}</span> ({alert.protocol})<br/>
-                <strong>Timestamp:</strong> {alert.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') if alert.timestamp else ''}<br/>
+                <strong>Timestamp ({format_report_timestamps(timezone_name=getattr(settings, 'app_timezone', 'Asia/Kolkata'))['tz_abbr']}):</strong> {format_report_timestamps(alert.timestamp, getattr(settings, 'app_timezone', 'Asia/Kolkata'))['local_iso'] if alert.timestamp else ''} ({format_report_timestamps(alert.timestamp, getattr(settings, 'app_timezone', 'Asia/Kolkata'))['utc_iso'] if alert.timestamp else ''})<br/>
                 <strong>Combined Attack Probability:</strong> {float(getattr(alert, 'attack_probability', 0.0)):.1%} &nbsp;|&nbsp;
                 <strong>Predicted-Class Confidence:</strong> {alert.model_confidence:.1%}<br/>
                 <strong>Anomaly Score:</strong> {alert.anomaly_score:.3f} &nbsp;|&nbsp;
@@ -174,9 +175,11 @@ def render_investigations_page() -> None:
     with col_timeline:
         st.subheader("Incident Investigation Timeline")
         if investigations:
+            tz_name = getattr(settings, "app_timezone", "Asia/Kolkata")
+            tz_abbr = format_report_timestamps(timezone_name=tz_name)["tz_abbr"]
             tl_rows = [
                 {
-                    "Time (UTC)": inv.created_at.strftime("%Y-%m-%d %H:%M:%S") if inv.created_at else "",
+                    f"Time ({tz_abbr})": format_report_timestamps(inv.created_at, tz_name)["local_iso"] if inv.created_at else "",
                     "Admin": inv.admin_username,
                     "Transition": f"{inv.previous_status} -> {inv.new_status}",
                     "Containment": inv.containment_action or "—",

@@ -87,7 +87,7 @@ def render_reports_page() -> None:
             st.caption("No alerted endpoints to chart yet.")
 
     alerts_df["Date"] = pd.to_datetime(
-        alerts_df["Timestamp (UTC)"].astype(str).str.replace(" UTC", "", regex=False),
+        alerts_df["Local Timestamp"].astype(str).str.slice(0, 19),
         errors="coerce",
     ).dt.date.astype(str)
     daily = alerts_df.groupby(["Date", "Severity"]).size().reset_index(name="Count")

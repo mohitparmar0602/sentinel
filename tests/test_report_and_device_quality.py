@@ -190,8 +190,8 @@ def test_sqlite_legacy_migration_adds_attack_probability(tmp_path: Path) -> None
 def test_three_ciciot2023_replay_demonstrations(tmp_path: Path) -> None:
     engine = HybridDetectionEngine()
 
-    # Demo 1: Labelled Benign CICIoT2023 sample
-    db_1 = f"sqlite:///{(tmp_path / 'demo1_benign.db').as_posix()}"
+    # Scenario 1: Labelled Benign CICIoT2023 sample
+    db_1 = f"sqlite:///{(tmp_path / 'scenario1_benign.db').as_posix()}"
     init_db(db_1)
     benign_df, _ = load_replay_batch(Path("data/samples/ciciot2023_test_replay_benign.csv"), offset=0, batch_size=25)
     with get_db_session(db_1) as s1:
@@ -200,8 +200,8 @@ def test_three_ciciot2023_replay_demonstrations(tmp_path: Path) -> None:
         assert sum1.flows_processed == 25
         assert sum1.benign_detected >= 18  # Majority benign with calibrated gating
 
-    # Demo 2: Mixed CICIoT2023 sample (Benign + multiple attack classes)
-    db_2 = f"sqlite:///{(tmp_path / 'demo2_mixed.db').as_posix()}"
+    # Scenario 2: Mixed CICIoT2023 sample (Benign + multiple attack classes)
+    db_2 = f"sqlite:///{(tmp_path / 'scenario2_mixed.db').as_posix()}"
     init_db(db_2)
     mixed_full = pd.read_csv("data/samples/ciciot2023_test_replay_mixed.csv")
     parts = [grp.head(4) for _, grp in mixed_full.groupby("attack_category")]
@@ -213,8 +213,8 @@ def test_three_ciciot2023_replay_demonstrations(tmp_path: Path) -> None:
         assert sum2.classified_attacks >= 1
         assert sum2.benign_detected >= 1
 
-    # Demo 3: Attack-heavy CICIoT2023 sample + analyst triage + PDF report
-    db_3 = f"sqlite:///{(tmp_path / 'demo3_attack.db').as_posix()}"
+    # Scenario 3: Attack-heavy CICIoT2023 sample + analyst triage + PDF report
+    db_3 = f"sqlite:///{(tmp_path / 'scenario3_attack.db').as_posix()}"
     init_db(db_3)
     attack_df = mixed_full[mixed_full["attack_category"] != "Benign"].head(30).copy()
     with get_db_session(db_3) as s3:
@@ -228,7 +228,7 @@ def test_three_ciciot2023_replay_demonstrations(tmp_path: Path) -> None:
             apply_analyst_decision(s3, alerts3[1].id, "admin", "Investigating", "Inspecting SHAP drivers.")
         dash3 = get_dashboard_summary(s3)
         assert dash3["status_counts"].get("Confirmed") == 1
-        pdf3 = export_security_pdf(s3, filename="demo3_attack_report.pdf")
+        pdf3 = export_security_pdf(s3, filename="scenario3_attack_report.pdf")
         assert pdf3.exists() and pdf3.stat().st_size > 2000
         pdf3.unlink(missing_ok=True)
 

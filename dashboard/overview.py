@@ -42,10 +42,16 @@ def _build_timeline_figure(flows: list) -> px.bar:
     span_sec = (df["Time"].max() - df["Time"].min()).total_seconds() if len(df) > 1 else 0.0
 
     if span_sec >= 300.0:
+        from src.services.report_service import _resolve_tzinfo
+
+        tz_name = getattr(get_settings(), "app_timezone", "Asia/Kolkata")
+        tz_obj, _ = _resolve_tzinfo(tz_name)
+        df["TimeLocal"] = df["Time"].dt.tz_localize("UTC").dt.tz_convert(tz_obj) if df["Time"].dt.tz is None else df["Time"].dt.tz_convert(tz_obj)
         freq = "5min" if span_sec >= 3600.0 else "1min"
-        df["Bucket"] = df["Time"].dt.floor(freq).dt.strftime("%H:%M")
+        df["Bucket"] = df["TimeLocal"].dt.floor(freq).dt.strftime("%H:%M")
         bucket_order = list(dict.fromkeys(df["Bucket"].tolist()))
-        x_title = f"UTC Time ({freq} buckets)"
+        tz_abbr = df["TimeLocal"].iloc[0].tzname() or "Local"
+        x_title = f"{tz_abbr} Time ({freq} buckets)"
     else:
         n = len(df)
         target_buckets = min(8, max(1, math.ceil(n / 5)))
@@ -217,7 +223,7 @@ def render_overview_page() -> None:
 
     if settings.is_ephemeral_sqlite:
         st.caption(
-            "**Storage Notice (Demo SQLite):** Local SQLite persistence is intended for local/college demonstrations "
+            "**Storage Notice (Local SQLite):** Local SQLite persistence is intended for local execution and evaluation "
             "and may reset across cloud restarts or 12-hour hibernation. Set an external `DATABASE_URL` (PostgreSQL) "
             "for persistent production alert history."
         )
@@ -225,12 +231,12 @@ def render_overview_page() -> None:
     if summary["total_flows"] == 0:
         st.info(
             "No traffic flows have been ingested yet. Open **Live Network Monitoring** in the sidebar "
-            "to replay a CICIoT2023 test sample batch, upload a flow CSV, or load a starter demo batch below."
+            "to replay a CICIoT2023 test sample batch, upload a flow CSV, or load a starter replay batch below."
         )
         sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_8class_balanced.csv"
         if not sample_csv.exists():
             sample_csv = settings.sample_data_dir / "ciciot2023_test_replay_mixed.csv"
-        if sample_csv.exists() and st.button("Load Demo Replay Batch (25 Flows)", type="primary"):
+        if sample_csv.exists() and st.button("Load Starter Replay Batch (25 Flows)", type="primary"):
             from dashboard.network_monitor import _get_configured_engine
             from src.monitoring.traffic_replay import load_replay_batch
             from src.services.alert_service import process_flow_batch
@@ -249,7 +255,7 @@ def render_overview_page() -> None:
                         "row_range": f"Rows 1-{len(batch_df)} (of {total_rows})",
                     },
                 )
-            st.session_state["monitoring_mode"] = "Simulation Mode (CICIoT2023 Demo)"
+            st.session_state["monitoring_mode"] = "Simulation Mode (CICIoT2023 Replay)"
             st.rerun()
         return
 

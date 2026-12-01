@@ -124,7 +124,7 @@ def main() -> None:
 
         st.divider()
         settings = get_settings()
-        storage_lbl = "Demo SQLite" if settings.is_ephemeral_sqlite else "External DB"
+        storage_lbl = "Local SQLite" if settings.is_ephemeral_sqlite else "External DB"
         st.caption(
             f"**{st.session_state.get('admin_username', 'admin')}** · "
             f"{st.session_state.get('monitoring_mode', 'Idle')} · {storage_lbl}"
