@@ -383,6 +383,9 @@ def test_timezone_midnight_rollover_and_report_parity(tmp_path: Path) -> None:
         csv_path = export_alerts_csv(session, filename="parity_audit.csv", timezone_name="Asia/Kolkata")
         df_csv = pd.read_csv(csv_path)
         for col in (
+            "Batch ID",
+            "Dataset",
+            "Source File",
             "Timestamp (UTC)",
             "Local Timestamp",
             "Timezone",
@@ -401,6 +404,7 @@ def test_timezone_midnight_rollover_and_report_parity(tmp_path: Path) -> None:
             "Investigation Status",
         ):
             assert col in df_csv.columns
+        assert (df_csv["Batch ID"] == ingest.batch_id).all()
 
         # Alerts escalated under <0.85 gate must report anomaly/rule trigger honestly (not probability trigger)
         sub_gate = df_csv[df_csv["Attack Probability"] < 0.85]

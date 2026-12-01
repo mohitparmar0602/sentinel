@@ -23,6 +23,7 @@ from reportlab.platypus import (
     BaseDocTemplate,
     Frame,
     Image,
+    KeepTogether,
     NextPageTemplate,
     PageBreak,
     PageTemplate,
@@ -266,6 +267,10 @@ def build_alerts_dataframe(
 
     alerts = list_alerts(session, limit=limit)
     devices = {d.id: d for d in list_devices(session)}
+    prov = get_batch_provenance(session) or {}
+    batch_id_val = str(prov.get("batch_id") or "N/A")
+    dataset_val = str(prov.get("dataset") or "")
+    source_file_val = str(prov.get("source_file") or "")
     rows: List[Dict[str, Any]] = []
     for a in alerts:
         dev = devices.get(a.device_id)
@@ -278,6 +283,9 @@ def build_alerts_dataframe(
         rows.append(
             {
                 "Alert ID": a.alert_uid,
+                "Batch ID": batch_id_val,
+                "Dataset": dataset_val,
+                "Source File": source_file_val,
                 "Timestamp (UTC)": ts_info["utc_iso"],
                 "Local Timestamp": ts_info["local_iso"],
                 "Timezone": ts_info["timezone_name"],
@@ -425,7 +433,7 @@ def _styled_table(
     col_widths: List[int],
     header_hex: str = "#0F172A",
     font_size: float = 7.5,
-    padding: int = 4,
+    padding: float = 4,
 ) -> Table:
     tbl = Table(data, colWidths=col_widths, repeatRows=1)
     tbl.setStyle(
@@ -501,6 +509,10 @@ def export_security_pdf(
     cell_style = ParagraphStyle("CellText", parent=styles["Normal"], fontSize=6.8, leading=8.5, textColor=colors.HexColor("#0F172A"))
     head_cell_style = ParagraphStyle("HeadCellText", parent=styles["Normal"], fontSize=6.8, leading=8.5, textColor=colors.white, fontName="Helvetica-Bold")
     mono_cell_style = ParagraphStyle("MonoCell", parent=styles["Normal"], fontSize=6.8, leading=8.5, fontName="Courier", textColor=colors.HexColor("#0F172A"))
+    alert_cell_style = ParagraphStyle("AlertCell", parent=styles["Normal"], fontSize=6.2, leading=7.6, textColor=colors.HexColor("#0F172A"))
+    alert_head_style = ParagraphStyle("AlertHead", parent=styles["Normal"], fontSize=6.2, leading=7.6, textColor=colors.white, fontName="Helvetica-Bold")
+    alert_mono_style = ParagraphStyle("AlertMono", parent=styles["Normal"], fontSize=6.2, leading=7.6, fontName="Courier", textColor=colors.HexColor("#0F172A"))
+    trig_cell_style = ParagraphStyle("TrigCell", parent=styles["Normal"], fontSize=6.0, leading=7.4, textColor=colors.HexColor("#0F172A"))
 
     elements: List[Any] = []
     elements.append(Paragraph("IoT Sentinel AI — Security Incident & Monitoring Report", styles["Title"]))
@@ -550,32 +562,43 @@ def export_security_pdf(
     elements.append(_styled_table(exec_rows, [160, 58, 220, 118], header_hex="#0F172A"))
     elements.append(Spacer(1, 10))
 
-    # Charts Section
-    elements.append(Paragraph("2. Visual Analytics", styles["Heading2"]))
+    # Charts Section (KeepTogether prevents orphaned section heading at page bottom)
     chart_buf = _render_report_charts_png(summary)
-    elements.append(Image(chart_buf, width=548, height=302))
-    elements.append(Spacer(1, 8))
+    elements.append(
+        KeepTogether(
+            [
+                Paragraph("2. Visual Analytics", styles["Heading2"]),
+                Spacer(1, 4),
+                Image(chart_buf, width=548, height=302),
+                Spacer(1, 8),
+            ]
+        )
+    )
 
     # Investigation Lifecycle Summary
-    elements.append(Paragraph("3. Analyst Investigation Lifecycle", styles["Heading2"]))
     sc = summary.get("status_counts", {})
     inv_rows = [
         ["Pending (New)", "Acknowledged", "Investigating", "Confirmed (Admin)", "False Positive", "Resolved"],
         [str(sc.get(st_name, 0)) for st_name in INCIDENT_STATUSES],
     ]
-    elements.append(_styled_table(inv_rows, [92, 92, 92, 96, 92, 92], header_hex="#334155"))
     elements.append(
-        Paragraph(
-            "Note: Engine decisions (Classified Attack / Unclassified Anomaly) are probabilistic screening outputs; "
-            f"predictions with top single-class confidence < {conf_th:.0%} carry the analyst assessment 'Attack likely — subtype uncertain'. "
-            "Only administrator-triaged 'Confirmed' records represent verified incidents.",
-            small_note,
+        KeepTogether(
+            [
+                Paragraph("3. Analyst Investigation Lifecycle", styles["Heading2"]),
+                _styled_table(inv_rows, [92, 92, 92, 96, 92, 92], header_hex="#334155"),
+                Paragraph(
+                    "Note: Engine decisions (Classified Attack / Unclassified Anomaly) are probabilistic screening outputs; "
+                    f"predictions with top single-class confidence < {conf_th:.0%} carry the analyst assessment 'Attack likely — subtype uncertain'. "
+                    "Only administrator-triaged 'Confirmed' records represent verified incidents.",
+                    small_note,
+                ),
+                Spacer(1, 10),
+            ]
         )
     )
-    elements.append(Spacer(1, 10))
 
     # Asset Classification Table (Top 15 Unique IPs with Full Unclipped Wrapping)
-    elements.append(Paragraph("4. Endpoint & Peer Inventory Classification (Top 15 Unique IPs)", styles["Heading2"]))
+    sec4_flow: List[Any] = [Paragraph("4. Endpoint & Peer Inventory Classification (Top 15 Unique IPs)", styles["Heading2"])]
     if devices:
         dev_rows: List[List[Any]] = [
             [_p(h, head_cell_style) for h in ["Endpoint / Asset Identifier", "IP Address", "Classification Role", "Scope", "Flows", "Alerts", "Risk State"]]
@@ -593,9 +616,10 @@ def export_security_pdf(
                     _p(d.risk_state, cell_style),
                 ]
             )
-        elements.append(_styled_table(dev_rows, [126, 96, 114, 44, 38, 38, 100], header_hex="#0F172A", font_size=6.8, padding=3))
+        sec4_flow.append(_styled_table(dev_rows, [126, 96, 114, 44, 38, 38, 100], header_hex="#0F172A", font_size=6.8, padding=3))
     else:
-        elements.append(Paragraph("No network endpoints recorded in database.", small_note))
+        sec4_flow.append(Paragraph("No network endpoints recorded in database.", small_note))
+    elements.append(KeepTogether(sec4_flow))
 
     # Section 5 on Landscape Page for Full IPs, Triggers, Separation, & Wrapping
     elements.append(NextPageTemplate("Landscape"))
@@ -631,35 +655,35 @@ def export_security_pdf(
             "Severity",
             "Inv. Status",
         ]
-        alert_rows: List[List[Any]] = [[_p(h, head_cell_style) for h in headers]]
+        alert_rows: List[List[Any]] = [[_p(h, alert_head_style) for h in headers]]
         for a in alerts:
             derived = derive_alert_report_fields(a, atk_gate, anom_th, conf_th)
             ts_local = format_report_timestamps(a.timestamp, tz_name)["local_iso"] if a.timestamp else ""
             alert_rows.append(
                 [
-                    _p(a.alert_uid, mono_cell_style),
-                    _p(ts_local, cell_style),
-                    _p(a.source_ip, mono_cell_style),
-                    _p(a.destination_ip, mono_cell_style),
-                    _p(derived["engine_decision"], cell_style),
-                    _p(derived["top_predicted_category"], cell_style),
-                    _p(f"{derived['attack_probability']:.1%}", cell_style),
-                    _p(f"{derived['class_confidence']:.1%}", cell_style),
-                    _p(f"{derived['anomaly_score']:.2f}", cell_style),
-                    _p(derived["escalation_trigger"], cell_style),
-                    _p(derived["analyst_assessment"], cell_style),
-                    _p(a.severity, cell_style),
-                    _p(derived["investigation_status"], cell_style),
+                    _p(a.alert_uid, alert_mono_style),
+                    _p(ts_local, alert_cell_style),
+                    _p(a.source_ip, alert_mono_style),
+                    _p(a.destination_ip, alert_mono_style),
+                    _p(derived["engine_decision"], alert_cell_style),
+                    _p(derived["top_predicted_category"], alert_cell_style),
+                    _p(f"{derived['attack_probability']:.1%}", alert_cell_style),
+                    _p(f"{derived['class_confidence']:.1%}", alert_cell_style),
+                    _p(f"{derived['anomaly_score']:.2f}", alert_cell_style),
+                    _p(derived["escalation_trigger"], trig_cell_style),
+                    _p(derived["analyst_assessment"], alert_cell_style),
+                    _p(a.severity, alert_cell_style),
+                    _p(derived["investigation_status"], alert_cell_style),
                 ]
             )
-        # Sum of column widths = 736pt exact fit inside Landscape Letter (792 - 56)
+        # Sum of column widths = 736pt exact fit inside Landscape Letter (792 - 56), sized to avoid mid-word wraps
         elements.append(
             _styled_table(
                 alert_rows,
-                [54, 68, 78, 78, 64, 48, 36, 36, 32, 86, 76, 38, 42],
+                [56, 76, 66, 66, 56, 56, 34, 34, 28, 94, 82, 42, 46],
                 header_hex="#1E3A8A",
-                font_size=6.8,
-                padding=3,
+                font_size=6.2,
+                padding=2.5,
             )
         )
     else:
